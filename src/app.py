@@ -145,6 +145,7 @@ def add_reference():
 
     try:
         fields = util.validate_reference(entry_type, request.form)
+        notes = util.validate_notes(request.form.get("notes"))
         if cite_key:
             util.validate_cite_key(cite_key)
         duplicate = find_unconfirmed_duplicate(entry_type, fields)
@@ -155,7 +156,7 @@ def add_reference():
                 cite_key=cite_key, duplicate=duplicate,
             )
         reference = reference_repository.create_reference(
-            session["user_id"], entry_type, fields, cite_key
+            session["user_id"], entry_type, fields, cite_key, notes
         )
     except UserInputError as error:
         flash(str(error))
@@ -216,8 +217,9 @@ def get_own_reference(reference_id):
 
 def render_reference(reference, back, edit_form=None):
     """
-    The BibTeX page: the BibTeX and below it the citation and the fields of the
-    reference. With edit_form, the edit form is shown above the BibTeX.
+    The BibTeX page: the fields of the reference, and below them the BibTeX,
+    the citation and the notes behind their own buttons. With edit_form, the
+    edit form is shown above the fields.
     """
     return render_template(
         "show_reference.html",
@@ -229,6 +231,7 @@ def render_reference(reference, back, edit_form=None):
         show_url=reference_url(reference.id, back),
         edit_url=reference_url(reference.id, back, "/edit"),
         delete_url=reference_url(reference.id, back, "/delete"),
+        notes_url=reference_url(reference.id, back, "/notes"),
         editing=edit_form is not None,
         **(edit_form or {}),
     )
@@ -250,7 +253,7 @@ def edit_reference(reference_id):
     if request.method == "GET":
         return render_reference(reference, back, {
             "entry_type": reference.entry_type,
-            "values": reference.fields,
+            "values": dict(reference.fields, notes=reference.notes or ""),
             "cite_key": reference.cite_key,
         })
 
@@ -261,6 +264,7 @@ def edit_reference(reference_id):
 
     try:
         fields = util.validate_reference(entry_type, request.form)
+        notes = util.validate_notes(request.form.get("notes"))
         if cite_key:
             util.validate_cite_key(cite_key)
         duplicate = find_unconfirmed_duplicate(entry_type, fields, exclude_id=reference_id)
@@ -272,6 +276,7 @@ def edit_reference(reference_id):
         reference_repository.update_reference(
             session["user_id"], reference_id, entry_type, fields, cite_key
         )
+        reference_repository.update_notes(session["user_id"], reference_id, notes)
     except UserInputError as error:
         flash(str(error))
         if entry_type not in reference_types.ENTRY_TYPES:
@@ -282,6 +287,25 @@ def edit_reference(reference_id):
         })
 
     return redirect(reference_url(reference_id, back))
+
+
+@app.route("/references/<int:reference_id>/notes", methods=["POST"])
+@login_required
+def save_notes(reference_id):
+    """Saves the notes written in the notes box of the BibTeX page"""
+    check_csrf()
+    get_own_reference(reference_id)
+    back = get_back_url(request.args.get("back", ""))
+
+    try:
+        notes = util.validate_notes(request.form.get("notes"))
+        reference_repository.update_notes(session["user_id"], reference_id, notes)
+        flash("Notes saved", "toast")
+    except UserInputError as error:
+        flash(str(error))
+
+    # the notes box is opened again (reference_boxes.js)
+    return redirect(reference_url(reference_id, back) + "#notes-box")
 
 
 @app.route("/references/<int:reference_id>/delete", methods=["POST"])

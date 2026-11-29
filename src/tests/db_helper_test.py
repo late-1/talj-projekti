@@ -146,7 +146,7 @@ def test_migration_adds_the_new_columns_and_allows_empty_author_title_and_year()
 
     after = columns("bib_references")
     for name in ["editor", "chapter", "school", "institution", "organization", "howpublished",
-                 "month", "series", "url", "note"]:
+                 "month", "series", "url", "note", "notes"]:
         assert name in after
     for name in ["author", "title", "year"]:
         assert after[name][3] == 0

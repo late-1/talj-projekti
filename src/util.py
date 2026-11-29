@@ -13,6 +13,7 @@ USERNAME_PATTERN = re.compile(r"[A-Za-z0-9_.-]+")
 FIELD_MAX_LENGTH = 200
 LONG_FIELD_MAX_LENGTH = 1000
 CITE_KEY_MAX_LENGTH = 50
+NOTES_MAX_LENGTH = 5000
 SEARCH_MAX_LENGTH = 200
 SEARCH_MAX_WORDS = 20
 SELECTED_MAX = 500
@@ -165,6 +166,18 @@ def validate_reference(entry_type, form):
         raise UserInputError("Year must be a four-digit number")
 
     return fields
+
+
+def validate_notes(notes):
+    """
+    The user's own notes of a reference: free text that keeps its line breaks.
+    Returns the notes without whitespace at the start and the end, or None
+    when there are none.
+    """
+    notes = (notes or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if len(notes) > NOTES_MAX_LENGTH:
+        raise UserInputError(f"Notes can be at most {NOTES_MAX_LENGTH} characters long")
+    return notes or None
 
 
 def has_balanced_braces(value):

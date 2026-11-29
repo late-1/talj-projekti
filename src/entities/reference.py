@@ -13,6 +13,9 @@ class Reference:
             for name in fields_of(entry_type)
             if fields.get(name)
         }
+        # the user's own notes; not a BibTeX field, so not written to BibTeX.
+        # The repository sets them when it reads or stores a reference.
+        self.notes = None
 
     def __getattr__(self, name):
         # reference.author, reference.title, ...; None when the field is empty

@@ -87,6 +87,21 @@ h1 {
   color: var(--text);
 }
 
+/*
+ * A short message that does not move the page: it is taken out of the flow
+ * and stays where it would be, in the space below the top bar. flash.js
+ * fades it out after a moment.
+ */
+.flash.toast {
+  position: absolute;
+  border: none;
+  transition: opacity 0.4s;
+}
+
+.flash.toast.hiding {
+  opacity: 0;
+}
+
 /* forms */
 
 input[type="text"],
@@ -596,6 +611,124 @@ input[type="submit"]:hover,
 
 .reference-data dd {
   margin: 0;
+}
+
+/* bibtex, apa and notes: buttons that look like the "more" menu, each opens its box */
+
+/*
+ * The buttons, the boxes and the save and undo buttons of the notes share one
+ * grid, so that save is below bibtex and undo below apa. The button row and
+ * the notes form take part in the grid as if their children were its items.
+ */
+.reference-panels {
+  display: grid;
+  grid-template-columns: repeat(3, max-content) 1fr;
+  gap: 1rem 1.75rem;
+}
+
+.box-toggles {
+  display: contents;
+}
+
+.reference-panels .toggled-box,
+.reference-panels .notes {
+  grid-column: 1 / -1;
+}
+
+.notes-form:not([hidden]) {
+  display: contents;
+}
+
+.notes-form .notes {
+  display: block;
+  min-height: 9rem;
+  border: 1px solid var(--line);
+  padding: 1.25rem;
+  line-height: inherit;
+}
+
+.notes-form .notes:focus {
+  border-color: var(--text);
+}
+
+#save-notes {
+  grid-column: 1;
+  justify-self: start;
+  margin-top: -0.25rem;
+}
+
+#undo-notes {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: -0.25rem;
+}
+
+.text-button {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.text-button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.text-button:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 3px;
+}
+
+.box-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.box-toggle::after {
+  content: "";
+  width: 0.38em;
+  height: 0.38em;
+  border-right: 1px solid var(--text);
+  border-bottom: 1px solid var(--text);
+  transform: translateY(-0.2em) rotate(45deg);
+}
+
+.box-toggle[aria-expanded="true"]::after {
+  transform: translateY(0.1em) rotate(-135deg);
+}
+
+.box-toggle:hover,
+.box-toggle[aria-expanded="true"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.box-toggle:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* the notes in the add and edit forms: a bigger box than the one-line fields */
+
+.notes-field textarea {
+  display: block;
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+}
+
+.notes-field textarea:focus {
+  border-color: var(--text);
 }
 
 /* the dialog about an existing identical reference */

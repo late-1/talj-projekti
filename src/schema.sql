@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS bib_references (
   doi TEXT,
   url TEXT,
   note TEXT,
+  notes TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE (user_id, cite_key)
 );

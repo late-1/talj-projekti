@@ -28,7 +28,7 @@ def text_of(response):
 
 
 def bibtex_on_page(page):
-    match = re.search(r'<pre class="bibtex" id="bibtex">(.*?)</pre>', page, re.S)
+    match = re.search(r'<pre class="bibtex[^"]*" id="bibtex"[^>]*>(.*?)</pre>', page, re.S)
     return html.unescape(match.group(1))
 
 

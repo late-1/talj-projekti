@@ -23,7 +23,7 @@ def text_of(response):
 
 
 def bibtex_on_page(page):
-    match = re.search(r'<pre class="bibtex" id="bibtex">(.*?)</pre>', page, re.S)
+    match = re.search(r'<pre class="bibtex[^"]*" id="bibtex"[^>]*>(.*?)</pre>', page, re.S)
     return html.unescape(match.group(1))
 
 
@@ -156,7 +156,8 @@ def page_of_reference(client, actions, **fields):
 
 
 def citation_on_page(page):
-    match = re.search(r'<p class="reference-box citation" id="citation">(.*?)</p>', page, re.S)
+    match = re.search(r'<p class="reference-box citation[^"]*" id="citation"[^>]*>(.*?)</p>',
+                      page, re.S)
     return match.group(1)
 
 
@@ -174,10 +175,11 @@ def test_bibtex_page_has_buttons_above_the_bibtex(client, actions, logged_in):
         < page.index('id="edit"') < page.index('id="delete"') < page.index('id="bibtex"')
 
 
-def test_bibtex_page_shows_citation_and_details_below_the_bibtex(client, actions, logged_in):
+def test_bibtex_page_shows_details_above_the_bibtex_and_citation(client, actions, logged_in):
     page = page_of_reference(client, actions, pages="12-34", volume="12")
-    # three separate boxes: BibTeX, citation and fields
-    assert page.index('id="bibtex"') < page.index('id="citation"') < page.index('id="details"')
+    # separate boxes: fields, then BibTeX, citation and notes behind their buttons
+    order = [page.index(f'id="{name}"') for name in ["details", "bibtex", "citation", "notes-box"]]
+    assert order == sorted(order)
 
     assert citation_on_page(page) == "Martin, Robert (2008). Clean Code. " \
         "<i>Journal of Software</i>, <i>12</i>, 12–34."

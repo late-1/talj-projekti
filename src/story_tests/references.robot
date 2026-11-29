@@ -16,8 +16,9 @@ Reset Application And Register
     Reset Application
     Submit Registration  maija  ${PASSWORD}  ${PASSWORD}
 
-Buttons Should Be Above The BibTeX And Within Its Sides
-    ${bibtex}=  Get BoundingBox  id=bibtex
+Buttons Should Be Above The Details And Within Their Sides
+    # the box of the fields is the topmost box
+    ${bibtex}=  Get BoundingBox  id=details
     FOR  ${button}  IN  back  copy  edit  delete
         ${box}=  Get BoundingBox  id=${button}
         Should Be True  ${box}[y] + ${box}[height] <= ${bibtex}[y]
@@ -89,11 +90,11 @@ Copy button copies the BibTeX to the clipboard
     Should Start With  ${clipboard}  @article{martin2008,
     Should End With  ${clipboard}  }
 
-Buttons are above the BibTeX and within its sides
+Buttons are above the details and within their sides
     Add Article
     Open List
     Click  .reference-card
-    Buttons Should Be Above The BibTeX And Within Its Sides
+    Buttons Should Be Above The Details And Within Their Sides
 
 Copy, edit and delete are in a row on the right in this order
     Add Article
@@ -107,34 +108,39 @@ Copy, edit and delete are in a row on the right in this order
     Should Be True  ${copy}[x] + ${copy}[width] <= ${edit}[x]
     Should Be True  ${edit}[x] + ${edit}[width] <= ${delete}[x]
 
-Buttons stay within the sides of the BibTeX on a narrow screen
+Buttons stay within the sides of the details on a narrow screen
     Add Article
     Open List
     Click  .reference-card
     Set Viewport Size  360  740
-    Buttons Should Be Above The BibTeX And Within Its Sides
+    Buttons Should Be Above The Details And Within Their Sides
     ${viewport}=  Get Viewport Size
+    Click  id=show-citation
     FOR  ${box}  IN  citation  details
         ${bounds}=  Get BoundingBox  id=${box}
         Should Be True  ${bounds}[x] + ${bounds}[width] <= ${viewport}[width]
     END
     [Teardown]  Set Viewport Size  1280  720
 
-Citation and fields are in their own boxes below the BibTeX
+Fields are in the topmost box and the other boxes open below the buttons
     Add Article
     Open List
     Click  .reference-card
-    ${bibtex}=  Get BoundingBox  id=bibtex
-    ${citation}=  Get BoundingBox  id=citation
     ${details}=  Get BoundingBox  id=details
-    Should Be True  ${bibtex}[y] + ${bibtex}[height] <= ${citation}[y]
-    Should Be True  ${citation}[y] + ${citation}[height] <= ${details}[y]
-    FOR  ${box}  IN  citation  details
-        ${bounds}=  Get BoundingBox  id=${box}
-        Should Be True  abs(${bibtex}[x] - ${bounds}[x]) < 2
-        Should Be True  abs(${bibtex}[width] - ${bounds}[width]) < 2
-        Get Style  id=${box}  border-top-style  ==  solid
-        Get Style  id=${box}  border-top-width  ==  1px
+    ${toggle}=  Get BoundingBox  id=show-bibtex
+    Should Be True  ${details}[y] + ${details}[height] <= ${toggle}[y]
+    # the notes box is the text field of the notes form
+    FOR  ${box}  ${shown}  IN  bibtex  bibtex  citation  citation  notes-box  notes-text
+        Get Element States  id=${shown}  contains  hidden
+    END
+    FOR  ${box}  ${shown}  IN  bibtex  bibtex  citation  citation  notes-box  notes-text
+        Click  [data-box="${box}"]
+        ${bounds}=  Get BoundingBox  id=${shown}
+        Should Be True  ${toggle}[y] + ${toggle}[height] <= ${bounds}[y]
+        Should Be True  abs(${details}[x] - ${bounds}[x]) < 2
+        Should Be True  abs(${details}[width] - ${bounds}[width]) < 2
+        Get Style  id=${shown}  border-top-style  ==  solid
+        Get Style  id=${shown}  border-top-width  ==  1px
     END
 
 Details show the citation and every filled field

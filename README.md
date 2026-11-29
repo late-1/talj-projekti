@@ -36,8 +36,12 @@ Nykyiset ominaisuudet:
 * .bib-tiedoston luominen valituista viitteistä (`create .bib`)
 * jos täsmälleen sama viite on jo olemassa, sen lisääminen tai tallentaminen
   varmistetaan ensin
-* BibTeX-sivulla BibTeXin alla viitteen tiedot luettavassa muodossa:
-  lähdeluettelotyylinen viite ja kaikki täytetyt kentät
+* omat muistiinpanot viitteelle (`notes`): vapaa teksti, joka kirjoitetaan
+  lisäys- tai muokkauslomakkeella tai suoraan viitteen sivun
+  muistiinpanolaatikossa (`save` ja `undo`) eikä tulostu BibTeXiin
+* viitteen sivulla ylimpänä kaikki täytetyt kentät, ja niiden alla painikkeet
+  `bibtex`, `apa` ja `notes`, joista kukin avaa oman laatikkonsa: BibTeX,
+  lähdeluettelotyylinen viite tai muistiinpanot
 
 ## Definition of Done
 

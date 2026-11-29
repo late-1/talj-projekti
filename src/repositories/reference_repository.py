@@ -6,7 +6,7 @@ from entities.reference import Reference
 from reference_types import FIELDS, VENUE_FIELDS
 from util import UserInputError, cite_key_candidates, key_source, search_words
 
-COLUMNS = ["id", "user_id", "entry_type", "cite_key"] + list(FIELDS)
+COLUMNS = ["id", "user_id", "entry_type", "cite_key"] + list(FIELDS) + ["notes"]
 
 # Everything that the search looks at: the type, the key and all the fields.
 # The values are joined with line breaks, so a word cannot match over two fields.
@@ -28,9 +28,11 @@ FILTER_TEXTS = {
 
 def _to_reference(row):
     values = dict(zip(COLUMNS, row))
-    return Reference(
+    reference = Reference(
         values["id"], values["user_id"], values["entry_type"], values["cite_key"], values
     )
+    reference.notes = values["notes"]
+    return reference
 
 
 def get_cite_keys(user_id, exclude_id=None):
@@ -52,22 +54,24 @@ def generate_cite_key(user_id, author, year, exclude_id=None, title=None):
     return None
 
 
-def create_reference(user_id, entry_type, fields, cite_key=None):
+def create_reference(user_id, entry_type, fields, cite_key=None, notes=None):
     """
-    Stores a validated reference. When the key is not given, it is generated
-    from the first author (or editor, or the title) and the year.
+    Stores a validated reference and the user's notes of it. When the key is
+    not given, it is generated from the first author (or editor, or the title)
+    and the year.
     """
     if not cite_key:
         author, year, title = key_source(fields)
         cite_key = generate_cite_key(user_id, author, year, title=title)
 
-    names = [name for name in FIELDS if name in fields]
-    columns = ", ".join(["user_id", "entry_type", "cite_key"] + names)
-    placeholders = ", ".join([":user_id", ":entry_type", ":cite_key"] + [f":{n}" for n in names])
+    # every column is given as a parameter of the same name
+    params = {
+        "user_id": user_id, "entry_type": entry_type, "cite_key": cite_key, "notes": notes,
+    }
+    params.update({name: fields[name] for name in FIELDS if name in fields})
+    columns = ", ".join(params)
+    placeholders = ", ".join(f":{name}" for name in params)
     sql = text(f"INSERT INTO bib_references ({columns}) VALUES ({placeholders})")
-
-    params = {name: fields[name] for name in names}
-    params.update({"user_id": user_id, "entry_type": entry_type, "cite_key": cite_key})
 
     try:
         result = db.session.execute(sql, params)
@@ -78,7 +82,9 @@ def create_reference(user_id, entry_type, fields, cite_key=None):
             raise
         raise UserInputError(f"Key {cite_key} is already in use, pick another one") from error
 
-    return Reference(result.lastrowid, user_id, entry_type, cite_key, fields)
+    reference = Reference(result.lastrowid, user_id, entry_type, cite_key, fields)
+    reference.notes = notes
+    return reference
 
 
 def find_duplicate(user_id, entry_type, fields, exclude_id=None):
@@ -108,7 +114,8 @@ def update_reference(user_id, reference_id, entry_type, fields, cite_key=None):
     """
     Replaces the content of a reference of the user with validated values.
     Fields that are not given are emptied. When the key is not given, it is
-    generated again. Returns None when the user has no such reference.
+    generated again. The notes are not changed (see update_notes). Returns
+    None when the user has no such reference.
     """
     if not cite_key:
         author, year, title = key_source(fields)
@@ -141,6 +148,17 @@ def update_reference(user_id, reference_id, entry_type, fields, cite_key=None):
     if result.rowcount == 0:
         return None
     return Reference(reference_id, user_id, entry_type, cite_key, fields)
+
+
+def update_notes(user_id, reference_id, notes):
+    """
+    Replaces only the notes of a reference of the user.
+    Returns False when the user has no such reference.
+    """
+    sql = text("UPDATE bib_references SET notes = :notes WHERE id = :id AND user_id = :user_id")
+    result = db.session.execute(sql, {"notes": notes, "id": reference_id, "user_id": user_id})
+    db.session.commit()
+    return result.rowcount > 0
 
 
 def delete_reference(user_id, reference_id):

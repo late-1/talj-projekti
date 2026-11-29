@@ -73,6 +73,7 @@ src/
   static/reference_form.js   lomakkeen kenttien vaihto viitetyypin mukaan
   static/type_choice.js      more-valikon sulkeminen ja valitun tyypin nimi
   static/copy.js             copy-painike (leikepöytä)
+  static/reference_boxes.js  bibtex-, apa- ja notes-painikkeet bibtex-sivulla
   static/dialog.js           saman viitteen vahvistusikkunan avaus
   static/select.js           listan valintaruudut: select all / unselect,
                              create .bib- ja delete-painikkeen tila, varmistus
@@ -136,6 +137,7 @@ CREATE TABLE bib_references (
   howpublished TEXT, publisher TEXT, year TEXT, month TEXT, volume TEXT,
   number TEXT, series TEXT, pages TEXT, address TEXT, edition TEXT,
   isbn TEXT, doi TEXT, url TEXT, note TEXT,
+  notes TEXT,                        -- omat muistiinpanot, ei BibTeX-kenttä
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE (user_id, cite_key)
 );
@@ -209,6 +211,7 @@ tietokanta alustetaan käsin, ks. luku 11.
 | `/references/<id>/edit` | GET | vaaditaan | Bibtex-sivu, jossa muokkauslomake on auki BibTeXin yläpuolella |
 | `/references/<id>/edit` | POST | vaaditaan + CSRF | Validoi ja tallentaa muutokset, ohjaa `/references/<id>` |
 | `/references/<id>/delete` | POST | vaaditaan + CSRF | Poistaa viitteen, ohjaa listaukseen (`back`-osoitteeseen) |
+| `/references/<id>/notes` | POST | vaaditaan + CSRF | Tallentaa bibtex-sivun muistiinpanolaatikon tekstin, ohjaa takaisin bibtex-sivulle (`#notes-box`) |
 | `/references/delete` | POST | vaaditaan + CSRF | Poistaa listalla valitut viitteet (`reference_id`, useita), ohjaa listaukseen (`back`) |
 | `/references/bib` | POST | vaaditaan + CSRF | Palauttaa listalla valitut viitteet ladattavana tiedostona `references.bib`; jos mitään ei valittu, ohjaa listaukseen (`back`) |
 | `/reset_db` | GET | – | Vain testitilassa: tyhjentää tietokannan ja istunnon |
@@ -234,7 +237,7 @@ virheilmoituksen kanssa, ja käyttäjätunnus säilyy kentässä.
   jos ei ole (esim. tietokanta on luotu uudelleen), istunto tyhjennetään.
 * **CSRF:** jokainen istunto saa satunnaisen tunnisteen, joka on piilokenttänä
   kirjautuneen käyttäjän POST-lomakkeissa (lisäys, muokkaus, poisto,
-  valittujen viitteiden poisto ja .bib-tiedosto) ja tarkistetaan funktiolla
+  muistiinpanot, valittujen viitteiden poisto ja .bib-tiedosto) ja tarkistetaan funktiolla
   `check_csrf()` (virheellinen tai puuttuva → 403). Kirjautumis- ja
   rekisteröintilomakkeissa tunnistetta ei ole (istuntoa ei vielä ole).
 * **Uloskirjautuminen** on tavallinen linkki (`GET /logout`). Haittana on, että
@@ -343,6 +346,33 @@ viime kädessä tietokannan rajoitteella.
 * Jos käyttäjällä on jo samanlainen viite, se kysytään ennen tallennusta (ks.
   Saman viitteen tunnistus).
 
+### Muistiinpanot
+
+* Lisäys- ja muokkauslomakkeen viimeisenä kenttänä on iso tekstikenttä
+  `notes` (`<textarea>`, ohjeteksti "Only for you, not included in BibTeX.").
+  Se on kaikilla tyypeillä ja aina valinnainen.
+* Muistiinpanoja voi kirjoittaa ja muokata myös suoraan bibtex-sivun
+  muistiinpanolaatikossa (ks. Bibtex-sivu). Laatikon alla ovat `save`, joka
+  tallentaa tekstin (`POST /references/<id>/notes`, `update_notes` muuttaa
+  vain muistiinpanot), ja `undo`, joka palauttaa tallennetun tekstin tai
+  tyhjentää laatikon, jos mitään ei ole tallennettu. `undo` on lomakkeen
+  `reset`-painike, joten se toimii ilman JavaScriptiä eikä tallenna mitään.
+  Tallentamaton muutos häviää, kun sivulta poistutaan.
+* Tallennuksen jälkeen palataan bibtex-sivulle osoitteeseen, jonka lopussa on
+  `#notes-box`; `reference_boxes.js` avaa sen perusteella muistiinpanolaatikon
+  uudelleen, ja sivulla näkyy `Notes saved`. Liian pitkä teksti hylätään
+  virheilmoituksella, ja tallennettu teksti säilyy.
+* Muistiinpanot tallennetaan sarakkeeseen `notes`, mutta ne eivät ole
+  BibTeX-kenttä: ne eivät ole `reference_types.FIELDS`-luettelossa eivätkä
+  `Reference.fields`-sanakirjassa vaan omassa attribuutissaan
+  `Reference.notes`. Siksi ne eivät tulostu BibTeXiin, `.bib`-tiedostoon eikä
+  lähdeluettelomuotoon, haku ei katso niitä, eikä saman viitteen tunnistus
+  vertaa niitä. BibTeXin oma `note`-kenttä on eri asia.
+* `util.validate_notes` säilyttää rivinvaihdot (muunnetaan muotoon `\n`) ja
+  välilyönnit tekstin sisällä, poistaa tyhjän alusta ja lopusta ja rajaa
+  pituuden 5000 merkkiin. Tyhjä teksti tallennetaan `NULL`ina.
+* Rakenteen päivitys (luku 5) lisää sarakkeen olemassa olevaan tietokantaan.
+
 ### Saman viitteen tunnistus
 
 * Viite on sama, jos sen tyyppi ja kaikki kentät ovat täsmälleen samat kuin
@@ -450,21 +480,36 @@ viime kädessä tietokannan rajoitteella.
 
 ### Bibtex-sivu (`/references/<id>`)
 
-* Sivu on yksi 46 rem:n levyinen keskitetty palsta, jossa ovat ylhäältä alas
-  painikerivi, muokkauslomake (vain muokatessa), BibTeX-laatikko,
-  lähdeviitelaatikko ja kenttälaatikko. Painikerivillä `back` on vasemmassa
-  reunassa ja `copy`, `edit` ja `delete` oikeassa reunassa. Painikkeet pysyvät
-  laatikoiden reunojen sisäpuolella myös kapealla näytöllä (flexbox, rivitys
-  tarvittaessa).
-* BibTeX on `<pre>`-laatikossa. Sen alla on viite luettavassa muodossa kahdessa
-  erillisessä, samannäköisessä laatikossa (yhteinen luokka `reference-box`):
-  ensin lähdeluettelotyylinen viite (`#citation`, `citation.to_citation`, ks.
-  alla) ja sitten tyyppi, avain ja jokainen täytetty kenttä samassa
-  järjestyksessä kuin lomakkeessa (`#details`, `<dl>`). Kenttien nimet ovat
-  lomakkeen nimiä ilman sulkeissa olevaa selitystä
-  (`reference_types.SHORT_LABELS`), esim. `book title`. Kapealla näytöllä nimi
-  on arvon yläpuolella.
-* `copy` kopioi tekstin leikepöydälle (`copy.js`): ensisijaisesti
+  painikerivi, muokkauslomake (vain muokatessa), kenttälaatikko ja sen alla
+  painikkeet `bibtex`, `apa` ja `notes`. Painikerivillä `back` on vasemmassa
+  reunassa ja `copy bibtex`, `edit` ja `delete` oikeassa reunassa. Painikkeet
+  pysyvät laatikoiden reunojen sisäpuolella myös kapealla näytöllä (flexbox,
+  rivitys tarvittaessa).
+* Kenttälaatikossa (`#details`, `<dl>`) ovat tyyppi, avain ja jokainen täytetty
+  kenttä samassa järjestyksessä kuin lomakkeessa. Kenttien nimet ovat lomakkeen
+  nimiä ilman sulkeissa olevaa selitystä (`reference_types.SHORT_LABELS`), esim.
+* Kenttälaatikon alla vasemmalta oikealle `bibtex`, `apa` ja `notes`
+  (`.box-toggle`). Ne näyttävät samalta kuin tyypin `more`-valikko: teksti ja
+  ohuella viivalla piirretty kulma, joka kääntyy ylöspäin laatikon ollessa auki;
+  avoimen laatikon painike on alleviivattu. Kukin avaa painikkeiden alle oman
+  laatikkonsa: BibTeX (`#bibtex`, `<pre>`), lähdeluettelotyylinen viite
+  (`#citation`, `citation.to_citation`, ks. alla) tai muistiinpanot
+  (`#notes-box`). Laatikot ovat samannäköisiä (luokka `reference-box`).
+* Muistiinpanolaatikko on lomake, jonka tekstikentässä (`#notes-text`,
+  tyhjänä harmaa `No notes.`) muistiinpanoja voi muokata suoraan. Sen alla
+  ovat reunattomat tekstipainikkeet `save` ja `undo` (ks. Muistiinpanot).
+  `save` on `bibtex`-painikkeen ja `undo` `apa`-painikkeen kohdalla: painikkeet,
+  laatikot ja `save`/`undo` ovat samassa CSS-ruudukossa (`.reference-panels`,
+  kolme sisällön levyistä saraketta), ja painikerivi ja lomake osallistuvat
+  siihen `display: contents` -määreellä.
+* Laatikoista on auki enintään yksi; oletuksena kaikki ovat kiinni
+  (`hidden`). `reference_boxes.js` avaa painetun painikkeen laatikon ja sulkee
+  muut, ja avoimen laatikon painike sulkee sen (`aria-expanded`). Ilman
+  JavaScriptiä painikkeet piilotetaan ja laatikot näytetään
+  (`<noscript>`-tyyli), jotta mitään ei jää näkymättä. Osoitteen lopun
+  `#<laatikko>` avaa kyseisen laatikon sivun latautuessa.
+* `copy bibtex` kopioi BibTeXin leikepöydälle myös silloin, kun BibTeX-laatikko
+  on kiinni (`copy.js`): ensisijaisesti
   `navigator.clipboard`, ja jos se ei ole käytettävissä (esim. sivu avattu
   muulla kuin localhost-osoitteella ilman HTTPS:ää), varamenetelmänä
   piilotettu tekstikenttä ja `document.execCommand("copy")`. Painikkeen teksti
@@ -480,8 +525,9 @@ viime kädessä tietokannan rajoitteella.
 
 ### Muokkaus (`/references/<id>/edit`)
 
-* `edit` avaa saman bibtex-sivun osoitteessa `/references/<id>/edit`: BibTeXin
-  yläpuolelle tulee muokkauslomake nykyisillä arvoilla, ja `edit`-painike on
+* `edit` avaa saman bibtex-sivun osoitteessa `/references/<id>/edit`:
+  kenttälaatikon yläpuolelle tulee muokkauslomake nykyisillä arvoilla ja
+  muistiinpanoilla, ja `edit`-painike on
   täytetty mustaksi. Painikerivi pysyy lomakkeen yläpuolella.
 * Lomake käyttää samoja kenttiä kuin lisäyslomake (`reference_fields.html`,
   `reference_form.js`) ja samaa validointia. Kentät ovat kahdessa sarakkeessa,
@@ -656,7 +702,8 @@ Bibtex-sivun lähdeviitelaatikon viite on APA:n kaltaisessa muodossa:
 | `reference_repository_test.py` | Viitteen tallennus ja luku, avaimen uniikkius ja generointi, käyttäjäkohtaisuus, erikoismerkit, viiteavainrajoite |
 | `bibtex_test.py` | BibTeX-muotoilu kaikille tyypeille, erikoismerkit, sivuvälit |
 | `citation_test.py` | Lähdeluettelomuoto kaikille tyypeille pakollisilla ja kaikilla kentillä, kirjoittajien yhdistäminen, pisteet, sivuvälit, escapointi |
-| `references_test.py` | Listaus (sisältö, järjestys, vain omat viitteet, escapointi), bibtex-sivu (sisältö, painikkeiden järjestys, lähdeviite- ja kenttälaatikko sekä niiden escapointi, 404 toisen käyttäjän viitteelle), back-osoitteen rajaus |
+| `references_test.py` | Listaus (sisältö, järjestys, vain omat viitteet, escapointi), bibtex-sivu (sisältö, painikkeiden järjestys, laatikoiden järjestys, lähdeviite- ja kenttälaatikko sekä niiden escapointi, 404 toisen käyttäjän viitteelle), back-osoitteen rajaus |
+| `notes_test.py` | Muistiinpanojen validointi (rivinvaihdot, tyhjä, pituusraja), lomakkeen kenttä, tallennus kaikilla tyypeillä, arvon säilyminen virheessä, muokkaus ja poisto, ei vaikuta saman viitteen tunnistukseen eikä hakuun, ei BibTeXissä, lähdeviitteessä eikä .bib-tiedostossa, bibtex-sivun painikkeet ja laatikot (järjestys, oletuksena kiinni, toiminta ilman JavaScriptiä), muistiinpanojen tallennus laatikosta (save ja undo, vain muistiinpanot muuttuvat, tyhjennys, paluu hakuun, pituusraja, CSRF, kirjautuminen, toisen käyttäjän viite) |
 | `edit_reference_test.py` | Bibtex-sivun edit- ja delete-painikkeet, muokkauslomake (nykyiset arvot, sijainti, back-osoitteen säilyminen), tallennus (kentät, tyypin vaihto, avaimen vaihto ja uudelleengenerointi, virhetilanteet), poisto, kirjautumis- ja CSRF-vaatimus, toisen käyttäjän viitteet |
 | `add_reference_test.py` | Lisäysreitti: lomake, kaikki kolme tyyppiä, virhetilanteet, arvojen säilyminen ja escapointi, kirjautumis- ja CSRF-vaatimus |
 | `search_test.py` | Hakusanojen pilkkominen, haku jokaisesta kentästä, kirjainkoko ja ääkköset, usea sana, erikoismerkit, vain omat viitteet, listaussivun hakulomake ja tulokset, paluu hakuun |
@@ -687,10 +734,10 @@ vuosilukutarkistukset sekä se, etteivät piilotetut kentät estä lähetystä.
 `references.robot` testaa listauksen ja bibtex-sivun: tyhjä lista, järjestys,
 laatikon reunus, laatikon klikkaus, copy-painike (leikepöydän sisältö luetaan
 selaimesta ja verrataan sivun BibTeXiin; selainkontekstille annetaan
-leikepöytäoikeudet), painikkeiden sijainti BibTeX-laatikon yläpuolella sen
-reunojen sisällä (myös 360 px leveällä näytöllä), lähdeviite- ja kenttälaatikko
-BibTeXin alla erillisinä ja samanlevyisinä sekä niiden sisältö, back-painike ja
-se, ettei toisen käyttäjän viitettä näe.
+leikepöytäoikeudet), painikkeiden sijainti kenttälaatikon yläpuolella sen
+reunojen sisällä (myös 360 px leveällä näytöllä), kenttälaatikko ylimpänä ja
+BibTeX-, lähdeviite- ja muistiinpanolaatikko painikkeiden alla samanlevyisinä,
+laatikoiden sisältö, back-painike ja se, ettei toisen käyttäjän viitettä näe.
 
 `search.robot` testaa haun selaimessa: yksi hakukenttä listan yläpuolella,
 haku otsikolla, kirjoittajalla ja vuodella, kirjainkoko ja ääkköset,
@@ -703,7 +750,7 @@ ehtojen yhdistäminen, osion pysyminen auki haun jälkeen, virheellinen vuosi,
 `show all` ja paluu hakutulokseen bibtex-sivulta.
 
 `edit_reference.robot` testaa muokkauksen ja poiston selaimessa: lomakkeen
-avautuminen BibTeXin yläpuolelle nykyisillä arvoilla, painikkeet lomakkeen
+avautuminen kenttälaatikon yläpuolelle nykyisillä arvoilla, painikkeet lomakkeen
 yläpuolella, save ja cancel, tyypin ja avaimen vaihto, virheellinen arvo,
 muutoksen näkyminen BibTeXissä, tiedoissa ja listassa, paluu hakuun
 sekä poisto varmistuksineen (hyväksytty ja peruttu).
@@ -737,6 +784,18 @@ tilalla ja tyypin kentät, paluu päätyyppiin, sulkeminen Escillä ja
 ulkopuolelle klikkaamalla, uuden tyypin viitteen lisäys, listaus ja BibTeX,
 `misc` ilman kirjoittajaa ja vuotta, muokkauslomake sekä advanced-haun
 tyyppisuodatin.
+
+`notes.robot` testaa muistiinpanot ja bibtex-sivun painikkeet selaimessa:
+muistiinpanokenttä isona laatikkona lomakkeen lopussa, kenttälaatikko näkyvissä
+ja muut laatikot kiinni aluksi, `bibtex`, `apa` ja `notes` rivissä
+kenttälaatikon alla, niiden ulkoasu (ei reunusta, ohut kulma, alleviivaus
+auki ollessa), vain yksi laatikko auki kerrallaan ja sulkeminen omasta
+painikkeesta, rivinvaihtojen säilyminen, `No notes.`, muistiinpanot eivät
+BibTeXissä eivätkä lähdeviitteessä, `copy bibtex` BibTeX-laatikon ollessa kiinni,
+muistiinpanojen muokkaus lomakkeella sekä kirjoittaminen ja tallennus suoraan
+laatikossa (`save`, laatikko auki tallennuksen jälkeen, `undo` palauttaa
+tallennetun tai tyhjentää, tallentamaton muutos häviää, `save` `bibtex`-painikkeen
+ja `undo` `apa`-painikkeen kohdalla, leveys kapealla näytöllä).
 
 ### Skriptit
 
@@ -925,12 +984,16 @@ Keskeiset valinnat koottuna; yksityiskohdat ovat viitatuissa luvuissa.
 
 * Muokkaus ja poisto tehdään bibtex-sivulta; poisto vaatii varmistuksen,
   koska sitä ei voi perua.
-* Painikkeet ovat BibTeX-laatikon yläpuolella palstan sisällä eivätkä sen
+* Painikkeet ovat laatikoiden yläpuolella palstan sisällä eivätkä niiden
   sivuilla, joten sivu mahtuu kapeallekin näytölle samassa järjestyksessä.
-* BibTeXin alla näytetään viite myös luettavassa muodossa omissa laatikoissaan:
+* Ylimpänä on kenttäluettelo, koska se on luettavin. BibTeX,
   lähdeluettelotyylinen viite (APA:n kaltainen, yksi kiinteä tyyli) ja
-  kenttäluettelo. Tyylin valintaa ei ole, koska BibTeX on sovelluksen
-  varsinainen tuotos ja LaTeX muotoilee lähdeluettelon itse.
+  muistiinpanot avataan tarvittaessa omista painikkeistaan, ja niistä on auki
+  enintään yksi, jotta sivu pysyy lyhyenä. `copy bibtex` toimii avaamatta
+  BibTeXiä. Tyylin valintaa ei ole, koska BibTeX on sovelluksen varsinainen
+  tuotos ja LaTeX muotoilee lähdeluettelon itse.
+* Muistiinpanot ovat käyttäjän omia eivätkä BibTeX-kenttä, joten ne eivät
+  päädy BibTeXiin eivätkä vaikuta hakuun tai saman viitteen tunnistukseen.
 
 **Ympäristö**
 

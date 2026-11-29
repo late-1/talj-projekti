@@ -1,5 +1,28 @@
 # Muutosloki
 
+## 1.4.0
+
+### Ominaisuudet
+
+- Viitteeseen voi kirjoittaa omia muistiinpanoja (`notes`) lisäys- ja
+  muokkauslomakkeella tai suoraan viitteen sivun muistiinpanolaatikossa
+  (`save` ja `undo`); muistiinpanot eivät tulostu BibTeXiin eivätkä vaikuta
+  hakuun tai saman viitteen tunnistukseen
+
+### Muutokset
+
+- Viitteen sivulla kenttälaatikko on ylimpänä, ja sen alla painikkeet
+  `bibtex`, `apa` ja `notes` avaavat kukin oman laatikkonsa; auki on enintään
+  yksi laatikko, ja oletuksena kaikki ovat kiinni; `copy bibtex` kopioi
+  BibTeXin myös BibTeX-laatikon ollessa kiinni
+- Tietokantaan tulee sarake `notes`; klusterilla tietokanta päivitetään
+  julkaisun jälkeen komennolla `db_helper.py --if-missing` datan säilyttäen
+
+### Laadunvarmistus
+
+- Yksikkö- ja Robot Framework -testit muistiinpanoille ja viitteen sivun
+  laatikoille
+
 ## 1.3.0
 
 ### Ominaisuudet

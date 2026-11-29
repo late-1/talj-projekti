@@ -29,7 +29,7 @@ Edit Form Should Be Closed
     Get Url  matches  ${HOME_URL}/references/\\d+(\\?back=.*)?$
 
 *** Test Cases ***
-Edit button opens the form above the BibTeX
+Edit button opens the form above the details
     Get Element Count  id=reference-form  ==  0
     Click  id=edit
     Get Url  matches  ${HOME_URL}/references/\\d+/edit
@@ -41,7 +41,7 @@ Edit button opens the form above the BibTeX
     Get Text  id=cite_key  ==  martin2008
     Get Checkbox State  id=type-article  ==  checked
     ${form}=  Get BoundingBox  id=reference-form
-    ${bibtex}=  Get BoundingBox  id=bibtex
+    ${bibtex}=  Get BoundingBox  id=details
     Should Be True  ${form}[y] + ${form}[height] <= ${bibtex}[y]
     Should Be True  abs(${form}[x] - ${bibtex}[x]) < 2
 
@@ -57,7 +57,7 @@ Save and cancel buttons are below the fields
 Buttons stay above the form while editing
     Click  id=edit
     ${form}=  Get BoundingBox  id=reference-form
-    ${bibtex}=  Get BoundingBox  id=bibtex
+    ${bibtex}=  Get BoundingBox  id=details
     FOR  ${button}  IN  back  copy  edit  delete
         ${box}=  Get BoundingBox  id=${button}
         Should Be True  ${box}[y] + ${box}[height] <= ${form}[y]

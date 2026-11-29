@@ -28,4 +28,11 @@
       <span class="muted hint">The key is used in LaTeX: \cite{key}. When left empty, it is created
         from the first author and the year, for example martin2008.</span>
     </p>
+
+    <p class="notes-field long">
+      <label for="notes">notes (optional)</label>
+      <textarea name="notes" id="notes" rows="6"
+                maxlength="{{ limits.NOTES_MAX_LENGTH }}">{{ values.get('notes', '') }}</textarea>
+      <span class="muted hint">Only for you, not included in BibTeX.</span>
+    </p>
     </div>
