@@ -1,0 +1,11 @@
+{# A tag is a small box around its name; clicking it lists the references with the tag #}
+{% macro tag_link(name, class="tag") -%}
+<a href="/references?{{ {'tag': name} | urlencode }}" class="{{ class }}">{{ name }}</a>
+{%- endmacro %}
+
+{# The user's tags as suggestions for the fields where a tag is written #}
+{% macro tag_suggestions(names) -%}
+<datalist id="tag-suggestions">
+  {% for name in names %}<option value="{{ name }}"></option>{% endfor %}
+</datalist>
+{%- endmacro %}

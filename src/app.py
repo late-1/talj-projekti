@@ -12,7 +12,7 @@ import reference_types
 import util
 from config import app, test_env
 from db_helper import reset_db
-from repositories import reference_repository, user_repository
+from repositories import reference_repository, tag_repository, user_repository
 from util import UserInputError
 
 
@@ -127,6 +127,13 @@ def find_unconfirmed_duplicate(entry_type, fields, exclude_id=None):
     )
 
 
+def render_add_form(entry_type, values, cite_key, duplicate=None):
+    return render_template(
+        "add_reference.html", entry_type=entry_type, values=values, cite_key=cite_key,
+        duplicate=duplicate, user_tags=tag_repository.get_tags(session["user_id"]),
+    )
+
+
 @app.route("/add", methods=["GET", "POST"])
 @login_required
 def add_reference():
@@ -134,9 +141,7 @@ def add_reference():
         entry_type = request.args.get("type")
         if entry_type not in reference_types.ENTRY_TYPES:
             entry_type = reference_types.DEFAULT_ENTRY_TYPE
-        return render_template(
-            "add_reference.html", entry_type=entry_type, values={}, cite_key="",
-        )
+        return render_add_form(entry_type, {}, "")
 
     check_csrf()
 
@@ -146,26 +151,22 @@ def add_reference():
     try:
         fields = util.validate_reference(entry_type, request.form)
         notes = util.validate_notes(request.form.get("notes"))
+        tags = util.validate_tags(request.form.get("tags"))
         if cite_key:
             util.validate_cite_key(cite_key)
         duplicate = find_unconfirmed_duplicate(entry_type, fields)
         if duplicate:
             # the form is shown again with a dialog that asks whether to add it anyway
-            return render_template(
-                "add_reference.html", entry_type=entry_type, values=request.form,
-                cite_key=cite_key, duplicate=duplicate,
-            )
+            return render_add_form(entry_type, request.form, cite_key, duplicate)
         reference = reference_repository.create_reference(
             session["user_id"], entry_type, fields, cite_key, notes
         )
+        tag_repository.set_tags(session["user_id"], reference.id, tags)
     except UserInputError as error:
         flash(str(error))
         if entry_type not in reference_types.ENTRY_TYPES:
             entry_type = reference_types.DEFAULT_ENTRY_TYPE
-        return render_template(
-            "add_reference.html",
-            entry_type=entry_type, values=request.form, cite_key=cite_key,
-        )
+        return render_add_form(entry_type, request.form, cite_key)
 
     flash(f"Reference added with the key {reference.cite_key}", "notice")
     # the form stays on the same type, which helps when adding several references
@@ -186,7 +187,10 @@ def list_references():
         flash(error)
 
     query = search.get("query", "")
-    references = reference_repository.get_references(session["user_id"], query, filters)
+    references = tag_repository.add_tags_to(
+        session["user_id"],
+        reference_repository.get_references(session["user_id"], query, filters),
+    )
     total = reference_repository.count_references(session["user_id"])
 
     return render_template(
@@ -195,6 +199,7 @@ def list_references():
         total=total,
         search=search,
         searching=bool(search),
+        tag=filters.get("tag"),
         advanced_open=any(name in search for name in util.ADVANCED_SEARCH_PARAMS),
     )
 
@@ -212,14 +217,15 @@ def get_own_reference(reference_id):
     reference = reference_repository.get_reference(session["user_id"], reference_id)
     if not reference:
         abort(404)
+    tag_repository.add_tags_to(session["user_id"], [reference])
     return reference
 
 
 def render_reference(reference, back, edit_form=None):
     """
     The BibTeX page: the fields of the reference, and below them the BibTeX,
-    the citation and the notes behind their own buttons. With edit_form, the
-    edit form is shown above the fields.
+    the citation, the notes and the tags behind their own buttons. With
+    edit_form, the edit form is shown above the fields.
     """
     return render_template(
         "show_reference.html",
@@ -232,6 +238,9 @@ def render_reference(reference, back, edit_form=None):
         edit_url=reference_url(reference.id, back, "/edit"),
         delete_url=reference_url(reference.id, back, "/delete"),
         notes_url=reference_url(reference.id, back, "/notes"),
+        tags_url=reference_url(reference.id, back, "/tags"),
+        remove_tag_url=reference_url(reference.id, back, "/tags/remove"),
+        user_tags=tag_repository.get_tags(session["user_id"]),
         editing=edit_form is not None,
         **(edit_form or {}),
     )
@@ -253,7 +262,9 @@ def edit_reference(reference_id):
     if request.method == "GET":
         return render_reference(reference, back, {
             "entry_type": reference.entry_type,
-            "values": dict(reference.fields, notes=reference.notes or ""),
+            "values": dict(
+                reference.fields, notes=reference.notes or "", tags=", ".join(reference.tags)
+            ),
             "cite_key": reference.cite_key,
         })
 
@@ -265,6 +276,7 @@ def edit_reference(reference_id):
     try:
         fields = util.validate_reference(entry_type, request.form)
         notes = util.validate_notes(request.form.get("notes"))
+        tags = util.validate_tags(request.form.get("tags"))
         if cite_key:
             util.validate_cite_key(cite_key)
         duplicate = find_unconfirmed_duplicate(entry_type, fields, exclude_id=reference_id)
@@ -277,6 +289,7 @@ def edit_reference(reference_id):
             session["user_id"], reference_id, entry_type, fields, cite_key
         )
         reference_repository.update_notes(session["user_id"], reference_id, notes)
+        tag_repository.set_tags(session["user_id"], reference_id, tags)
     except UserInputError as error:
         flash(str(error))
         if entry_type not in reference_types.ENTRY_TYPES:
@@ -286,7 +299,9 @@ def edit_reference(reference_id):
             "entry_type": entry_type, "values": request.form, "cite_key": cite_key,
         })
 
-    return redirect(reference_url(reference_id, back))
+    # the edit form stays open, and "saved" is shown next to its buttons
+    flash("saved", "saved")
+    return redirect(reference_url(reference_id, back, "/edit"))
 
 
 @app.route("/references/<int:reference_id>/notes", methods=["POST"])
@@ -306,6 +321,37 @@ def save_notes(reference_id):
 
     # the notes box is opened again (reference_boxes.js)
     return redirect(reference_url(reference_id, back) + "#notes-box")
+
+
+@app.route("/references/<int:reference_id>/tags", methods=["POST"])
+@login_required
+def add_tag(reference_id):
+    """Adds a tag from the + button of the tags box of the BibTeX page"""
+    check_csrf()
+    reference = get_own_reference(reference_id)
+    back = get_back_url(request.args.get("back", ""))
+
+    try:
+        tag = util.validate_tag(request.form.get("tag"))
+        if tag not in reference.tags:
+            util.validate_tags(", ".join(reference.tags + [tag]))
+            tag_repository.add_tag(session["user_id"], reference_id, tag)
+    except UserInputError as error:
+        flash(str(error))
+
+    # the tags box is opened again (reference_boxes.js)
+    return redirect(reference_url(reference_id, back) + "#tags-box")
+
+
+@app.route("/references/<int:reference_id>/tags/remove", methods=["POST"])
+@login_required
+def remove_tag(reference_id):
+    """Takes a tag off the reference; the tag is gone when no reference has it"""
+    check_csrf()
+    get_own_reference(reference_id)
+    back = get_back_url(request.args.get("back", ""))
+    tag_repository.remove_tag(session["user_id"], reference_id, request.form.get("tag", ""))
+    return redirect(reference_url(reference_id, back) + "#tags-box")
 
 
 @app.route("/references/<int:reference_id>/delete", methods=["POST"])

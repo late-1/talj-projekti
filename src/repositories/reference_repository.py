@@ -3,6 +3,7 @@ from sqlalchemy.exc import IntegrityError
 
 from config import db
 from entities.reference import Reference
+from repositories.tag_repository import delete_unused_tags
 from reference_types import FIELDS, VENUE_FIELDS
 from util import UserInputError, cite_key_candidates, key_source, search_words
 
@@ -165,6 +166,9 @@ def delete_reference(user_id, reference_id):
     """Deletes a reference of the user. Returns False when there is no such reference."""
     sql = text("DELETE FROM bib_references WHERE id = :id AND user_id = :user_id")
     result = db.session.execute(sql, {"id": reference_id, "user_id": user_id})
+    # the tags of the reference go with it (ON DELETE CASCADE), and so do
+    # the tags that are no longer on any reference
+    delete_unused_tags(user_id)
     db.session.commit()
     return result.rowcount > 0
 
@@ -177,6 +181,7 @@ def delete_references(user_id, reference_ids):
         "DELETE FROM bib_references WHERE user_id = :user_id AND id IN :ids"
     ).bindparams(bindparam("ids", expanding=True))
     result = db.session.execute(sql, {"user_id": user_id, "ids": list(reference_ids)})
+    delete_unused_tags(user_id)
     db.session.commit()
     return result.rowcount
 
@@ -191,6 +196,7 @@ def get_references(user_id, query="", filters=None):
       author, title, venue, key: every word has to be found in that field
       year_from, year_to: the first and the last year that are included
       type: the entry type
+      tag: the references that have this tag
     """
     filters = filters or {}
     conditions = ["user_id = :user_id"]
@@ -217,6 +223,14 @@ def get_references(user_id, query="", filters=None):
     if filters.get("type"):
         conditions.append("entry_type = :type")
         params["type"] = filters["type"]
+
+    if filters.get("tag"):
+        conditions.append(
+            "id IN (SELECT reference_tags.reference_id FROM reference_tags "
+            "JOIN tags ON tags.id = reference_tags.tag_id "
+            "WHERE tags.user_id = :user_id AND tags.name = :tag)"
+        )
+        params["tag"] = filters["tag"]
 
     sql = text(
         f"SELECT {', '.join(COLUMNS)} FROM bib_references "

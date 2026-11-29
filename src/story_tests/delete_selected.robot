@@ -83,30 +83,25 @@ Every reference has a checkbox in the lower right corner of its box
         ${box}=  Get BoundingBox  .reference-select >> nth=${index}
         ${right_gap}=  Evaluate  ${card}[x] + ${card}[width] - ${box}[x] - ${box}[width]
         ${bottom_gap}=  Evaluate  ${card}[y] + ${card}[height] - ${box}[y] - ${box}[height]
-        # inside the box, about the width of one space from its line
-        Should Be True  2 <= ${right_gap} <= 8
-        Should Be True  2 <= ${bottom_gap} <= 8
+        # inside the box, a little apart from its line
+        Should Be True  8 <= ${right_gap} <= 14
+        Should Be True  8 <= ${bottom_gap} <= 14
+        # as far from the bottom line as from the right line
+        Should Be True  abs(${right_gap} - ${bottom_gap}) < 1
     END
 
-Checkbox has a darker border than the reference box
+Checkbox has a thin line darker than the box of the reference
     Get Style  .reference-card >> nth=0  border-top-color  ==  rgb(217, 217, 217)
-    Get Style  .reference-select >> nth=0  border-top-color  ==  rgb(136, 136, 136)
+    Get Style  .reference-select >> nth=0  border-top-color  ==  rgb(140, 140, 140)
     Get Style  .reference-select >> nth=0  border-top-style  ==  solid
     Get Style  .reference-select >> nth=0  border-top-width  ==  1px
 
-Selected checkbox shows a dark cross on a green background
-    Get Style  .reference-select >> nth=0  background-color  ==  rgb(255, 255, 255)
+Selected checkbox shows a cross
     Get Style  .reference-select >> nth=0  background-image  ==  none
     Select  0
     Get Checkbox State  .reference-select >> nth=0  ==  checked
-    Get Style  .reference-select >> nth=0  background-color  ==  rgb(200, 230, 201)
-    Get Style  .reference-select >> nth=0  background-image  *=  linear-gradient(to right top
-    Get Style  .reference-select >> nth=0  background-image  *=  linear-gradient(to right bottom
-    Get Style  .reference-select >> nth=0  background-image  *=  rgb(51, 51, 51)
-    Select  0
-    Get Checkbox State  .reference-select >> nth=0  ==  unchecked
-    Get Style  .reference-select >> nth=0  background-color  ==  rgb(255, 255, 255)
-    Get Style  .reference-select >> nth=0  background-image  ==  none
+    Get Style  .reference-select >> nth=0  background-image  *=  linear-gradient
+    Get Style  .reference-select >> nth=0  background-image  *=  rgb(140, 140, 140)
 
 Selecting does not open the reference
     Select  0

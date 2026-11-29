@@ -38,3 +38,19 @@ CREATE TABLE IF NOT EXISTS bib_references (
 );
 
 CREATE INDEX IF NOT EXISTS idx_user_references ON bib_references (user_id);
+
+-- tags are the user's own: each name once per user, always in lower case
+CREATE TABLE IF NOT EXISTS tags (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users,
+  name TEXT NOT NULL,
+  UNIQUE (user_id, name)
+);
+
+CREATE TABLE IF NOT EXISTS reference_tags (
+  reference_id INTEGER NOT NULL REFERENCES bib_references ON DELETE CASCADE,
+  tag_id INTEGER NOT NULL REFERENCES tags ON DELETE CASCADE,
+  PRIMARY KEY (reference_id, tag_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_reference_tags_tag ON reference_tags (tag_id);

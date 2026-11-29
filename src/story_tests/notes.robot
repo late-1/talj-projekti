@@ -156,7 +156,8 @@ Notes are edited with the reference
     Get Text  id=notes  ==  ${NOTES}
     Fill Text  id=notes  Only one line now
     Click  id=save
-    Get Element Count  id=reference-form  ==  0
+    Get Text  id=saved  ==  saved
+    Click  id=cancel
     Click  id=show-notes
     Get Text  id=notes-text  ==  Only one line now
 

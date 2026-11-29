@@ -39,9 +39,13 @@ Nykyiset ominaisuudet:
 * omat muistiinpanot viitteelle (`notes`): vapaa teksti, joka kirjoitetaan
   lisäys- tai muokkauslomakkeella tai suoraan viitteen sivun
   muistiinpanolaatikossa (`save` ja `undo`) eikä tulostu BibTeXiin
+* tagit viitteille: tagit lisätään lisäys- ja muokkauslomakkeella tai viitteen
+  sivun tags-laatikossa (`+`), ja ne näkyvät listauksessa viitteen alareunassa
+  yleisin ensin. Tagin klikkaus näyttää kaikki viitteet, joissa tagi on.
+  Tagi, joka ei ole enää missään viitteessä, poistuu itsestään
 * viitteen sivulla ylimpänä kaikki täytetyt kentät, ja niiden alla painikkeet
-  `bibtex`, `apa` ja `notes`, joista kukin avaa oman laatikkonsa: BibTeX,
-  lähdeluettelotyylinen viite tai muistiinpanot
+  `bibtex`, `apa`, `notes` ja `tags`, joista kukin avaa oman laatikkonsa:
+  BibTeX, lähdeluettelotyylinen viite, muistiinpanot tai tagit
 
 ## Definition of Done
 

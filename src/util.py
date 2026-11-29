@@ -14,6 +14,8 @@ FIELD_MAX_LENGTH = 200
 LONG_FIELD_MAX_LENGTH = 1000
 CITE_KEY_MAX_LENGTH = 50
 NOTES_MAX_LENGTH = 5000
+TAG_MAX_LENGTH = 30
+TAGS_MAX = 20
 SEARCH_MAX_LENGTH = 200
 SEARCH_MAX_WORDS = 20
 SELECTED_MAX = 500
@@ -64,7 +66,8 @@ def search_words(query):
 SEARCH_TEXT_FILTERS = ["author", "title", "venue", "key"]
 SEARCH_YEAR_FILTERS = ["year_from", "year_to"]
 ADVANCED_SEARCH_PARAMS = SEARCH_TEXT_FILTERS + SEARCH_YEAR_FILTERS + ["type"]
-SEARCH_PARAMS = ["query"] + ADVANCED_SEARCH_PARAMS
+# tag: the list shows the references with that tag (a tag was clicked)
+SEARCH_PARAMS = ["query"] + ADVANCED_SEARCH_PARAMS + ["tag"]
 
 
 def clean_search_params(args):
@@ -104,6 +107,9 @@ def search_filters(params):
             filters["type"] = params["type"]
         else:
             errors.append("Unknown reference type")
+
+    if "tag" in params:
+        filters["tag"] = params["tag"].lower()
 
     return filters, errors
 
@@ -178,6 +184,40 @@ def validate_notes(notes):
     if len(notes) > NOTES_MAX_LENGTH:
         raise UserInputError(f"Notes can be at most {NOTES_MAX_LENGTH} characters long")
     return notes or None
+
+
+def validate_tag(name):
+    """
+    A tag of a reference: lower case, whitespace inside shortened to one
+    space. A comma separates tags, and + is the button for adding a tag,
+    so neither can be a tag.
+    """
+    name = " ".join((name or "").split()).lower()
+    if not name:
+        raise UserInputError("Tag cannot be empty")
+    if name == "+":
+        raise UserInputError('"+" cannot be used as a tag')
+    if "," in name:
+        raise UserInputError("Tag cannot contain a comma")
+    if len(name) > TAG_MAX_LENGTH:
+        raise UserInputError(f"Tag can be at most {TAG_MAX_LENGTH} characters long")
+    return name
+
+
+def validate_tags(text):
+    """
+    The tags of the add and edit forms, separated by commas. Returns the
+    tags in the given order, each once; empty parts are skipped.
+    """
+    tags = []
+    for part in (text or "").split(","):
+        if part.strip():
+            tag = validate_tag(part)
+            if tag not in tags:
+                tags.append(tag)
+    if len(tags) > TAGS_MAX:
+        raise UserInputError(f"A reference can have at most {TAGS_MAX} tags")
+    return tags
 
 
 def has_balanced_braces(value):

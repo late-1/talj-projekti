@@ -1,10 +1,13 @@
 import pytest
 from sqlalchemy import text
+from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from config import db
 from db_helper import migrate_tables, reset_db, setup_db, setup_db_if_missing, tables
-from repositories import reference_repository, user_repository
+from repositories import reference_repository, tag_repository, user_repository
+
+ALL_TABLES = ["users", "bib_references", "tags", "reference_tags"]
 
 
 def user_count():
@@ -34,8 +37,18 @@ def test_setup_if_missing_creates_tables_into_empty_database():
     db.session.commit()
     assert tables() == []
 
-    assert setup_db_if_missing() == ["users", "bib_references"]
-    assert tables() == ["users", "bib_references"]
+    assert setup_db_if_missing() == ALL_TABLES
+    assert tables() == ALL_TABLES
+
+
+def test_setup_if_missing_adds_the_tag_tables_to_an_old_database():
+    user_repository.create_user("maija", "secret-password")
+    db.session.execute(text("DROP TABLE reference_tags"))
+    db.session.execute(text("DROP TABLE tags"))
+    db.session.commit()
+
+    assert setup_db_if_missing() == ["tags", "reference_tags"]
+    assert user_count() == 1
 
 
 def test_setup_if_missing_adds_new_tables_to_an_old_database():
@@ -151,7 +164,7 @@ def test_migration_adds_the_new_columns_and_allows_empty_author_title_and_year()
     for name in ["author", "title", "year"]:
         assert after[name][3] == 0
     assert after["cite_key"][3] == 1
-    assert tables() == ["users", "bib_references"]
+    assert sorted(tables()) == sorted(ALL_TABLES)
 
 
 def test_migrated_table_takes_new_types_and_continues_the_ids():
@@ -193,20 +206,37 @@ def test_up_to_date_database_is_not_migrated():
 
 def test_failed_copy_leaves_the_old_table(monkeypatch):
     user = make_old_database()
-    real_execute = db.session.execute
+    real_execute = Connection.execute
 
-    def failing_execute(statement, *args, **kwargs):
+    def failing_execute(connection, statement, *args, **kwargs):
         if str(statement).startswith("INSERT INTO bib_references_new"):
             raise OperationalError(str(statement), {}, Exception("disk full"))
-        return real_execute(statement, *args, **kwargs)
+        return real_execute(connection, statement, *args, **kwargs)
 
-    monkeypatch.setattr(db.session, "execute", failing_execute)
+    monkeypatch.setattr(Connection, "execute", failing_execute)
     with pytest.raises(OperationalError):
         migrate_tables()
     monkeypatch.undo()
 
-    assert tables() == ["users", "bib_references"]
+    assert sorted(tables()) == sorted(ALL_TABLES)
+    assert db.session.execute(text("PRAGMA foreign_keys")).scalar() == 1
     assert "url" not in columns("bib_references")
     count = db.session.execute(text("SELECT COUNT(*) FROM bib_references WHERE user_id = :u"),
                                {"u": user.id})
     assert count.scalar() == 2
+
+
+def test_migration_keeps_the_tags_of_the_references():
+    user = make_old_database()
+    tag_repository.set_tags(user.id, 5, ["clean code", "testing"])
+    tag_repository.set_tags(user.id, 9, ["testing"])
+
+    assert migrate_tables() == ["bib_references"]
+
+    assert tag_repository.get_tags_of_references(user.id, [5, 9]) == {
+        5: ["testing", "clean code"], 9: ["testing"],
+    }
+    # the tags still go with a deleted reference
+    reference_repository.delete_reference(user.id, 9)
+    assert tag_repository.get_tags(user.id) == ["clean code", "testing"]
+    assert db.session.execute(text("PRAGMA foreign_keys")).scalar() == 1

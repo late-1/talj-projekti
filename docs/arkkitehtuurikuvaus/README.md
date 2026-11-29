@@ -59,6 +59,7 @@ src/
   repositories/
     user_repository.py       käyttäjiin liittyvät tietokantakyselyt
     reference_repository.py  viitteisiin liittyvät tietokantakyselyt
+    tag_repository.py        tageihin liittyvät tietokantakyselyt
   templates/                 Jinja-sivupohjat
     layout.html              yhteinen runko, yläpalkki, ilmoitukset
     login.html, register.html
@@ -69,11 +70,14 @@ src/
     show_reference.html      bibtex-sivu (painikkeet, BibTeX, lähdeviite, kentät)
                              ja muokkauslomake
     duplicate_dialog.html    vahvistusikkuna saman viitteen lisäämiselle tai tallentamiselle
+    tags.html                tagin linkki ja tagiehdotukset (makrot)
   static/main.css            tyylit
   static/reference_form.js   lomakkeen kenttien vaihto viitetyypin mukaan
   static/type_choice.js      more-valikon sulkeminen ja valitun tyypin nimi
   static/copy.js             copy-painike (leikepöytä)
-  static/reference_boxes.js  bibtex-, apa- ja notes-painikkeet bibtex-sivulla
+  static/reference_boxes.js  bibtex-, apa-, notes- ja tags-painikkeet bibtex-sivulla
+  static/tag_editor.js       tagien lisäys +-painikkeella (lomakkeet ja tags-laatikko)
+  static/tag_overflow.js     listauksen tagirivi: mahtuvat tagit ja ...
   static/dialog.js           saman viitteen vahvistusikkunan avaus
   static/select.js           listan valintaruudut: select all / unselect,
                              create .bib- ja delete-painikkeen tila, varmistus
@@ -141,6 +145,19 @@ CREATE TABLE bib_references (
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE (user_id, cite_key)
 );
+
+CREATE TABLE tags (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users,
+  name TEXT NOT NULL,                -- aina pienillä kirjaimilla
+  UNIQUE (user_id, name)
+);
+
+CREATE TABLE reference_tags (
+  reference_id INTEGER NOT NULL REFERENCES bib_references ON DELETE CASCADE,
+  tag_id INTEGER NOT NULL REFERENCES tags ON DELETE CASCADE,
+  PRIMARY KEY (reference_id, tag_id)
+);
 ```
 
 * Taulun nimi on `bib_references`, koska `references` on SQL:n varattu sana.
@@ -157,6 +174,10 @@ CREATE TABLE bib_references (
   `config.py` asettaa jokaiselle yhteydelle `PRAGMA foreign_keys = ON`.
 * Lauseet ovat muotoa `CREATE ... IF NOT EXISTS`, jotta skeeman voi ajaa
   olemassa olevaan tietokantaan.
+* Tagit ovat käyttäjäkohtaisia (`UNIQUE (user_id, name)`), ja viitteen ja
+  tagin yhdistää `reference_tags`. Kun viite poistetaan, sen rivit
+  `reference_tags`-taulusta poistuvat mukana (`ON DELETE CASCADE`). Tagi on
+  olemassa vain niin kauan kuin se on jossakin viitteessä (ks. luku 8, Tagit).
 
 `db_helper.py`:
 
@@ -183,11 +204,17 @@ saraketta `ALTER TABLE`-lauseella:
 3. Vasta onnistuneen kopioinnin jälkeen vanha taulu poistetaan, uusi
    nimetään vanhan nimiseksi ja sen indeksit luodaan.
 
+Taulun pudottaminen poistaisi myös siihen viittaavat rivit (`ON DELETE
+CASCADE`, eli viitteiden tagit), joten uudelleenrakennus tehdään omalla
+yhteydellä, jossa viiteavainten tarkistus on pois päältä (`PRAGMA foreign_keys
+= OFF`); lopuksi tarkistus palautetaan päälle.
 Jos kopiointi epäonnistuu, väliaikainen taulu poistetaan ja vanha jää
 ennalleen. Ajantasaiseen tietokantaan funktio ei tee mitään, joten sen voi
 ajaa toistuvasti. Näin esimerkiksi uusien viitetyyppien sarakkeet ja
 `author`-, `title`- ja `year`-sarakkeiden muuttuminen valinnaisiksi tulivat
-olemassa olevaan tietokantaan ilman, että data hävisi. Kokonaan uusi
+olemassa olevaan tietokantaan ilman, että data hävisi. Uudet taulut (esim.
+`tags` ja `reference_tags`) syntyvät jo `CREATE TABLE IF NOT EXISTS`
+-lauseilla. Kokonaan uusi
 tietokanta luodaan edelleen komennolla `uv run python src/db_helper.py`
 (data häviää).
 
@@ -206,12 +233,14 @@ tietokanta alustetaan käsin, ks. luku 11.
 | `/logout` | GET | – | Tyhjentää istunnon, ohjaa `/login` |
 | `/add` | GET | vaaditaan | Viitteen lisäyslomake; `?type=book` valitsee tyypin valmiiksi |
 | `/add` | POST | vaaditaan + CSRF | Validoi ja tallentaa viitteen, ohjaa `/add?type=<tyyppi>` |
-| `/references` | GET | vaaditaan | Omien viitteiden listaus, uusin ensin. Hakuparametrit: `query`, `author`, `title`, `venue`, `key`, `year_from`, `year_to`, `type`. Tyhjät ja tuntemattomat parametrit pudotetaan osoitteesta uudelleenohjauksella |
+| `/references` | GET | vaaditaan | Omien viitteiden listaus, uusin ensin. Hakuparametrit: `query`, `author`, `title`, `venue`, `key`, `year_from`, `year_to`, `type` sekä `tag` (klikatun tagin viitteet). Tyhjät ja tuntemattomat parametrit pudotetaan osoitteesta uudelleenohjauksella |
 | `/references/<id>` | GET | vaaditaan | Bibtex-sivu; `?back=<osoite>` kertoo, mihin back-painike palaa. Toisen käyttäjän tai olematon viite → 404 |
-| `/references/<id>/edit` | GET | vaaditaan | Bibtex-sivu, jossa muokkauslomake on auki BibTeXin yläpuolella |
-| `/references/<id>/edit` | POST | vaaditaan + CSRF | Validoi ja tallentaa muutokset, ohjaa `/references/<id>` |
+| `/references/<id>/edit` | GET | vaaditaan | Bibtex-sivu, jossa on painikerivin alla vain muokkauslomake |
+| `/references/<id>/edit` | POST | vaaditaan + CSRF | Validoi ja tallentaa muutokset, ohjaa takaisin muokkaussivulle (`/references/<id>/edit`), jossa näkyy `saved` |
 | `/references/<id>/delete` | POST | vaaditaan + CSRF | Poistaa viitteen, ohjaa listaukseen (`back`-osoitteeseen) |
 | `/references/<id>/notes` | POST | vaaditaan + CSRF | Tallentaa bibtex-sivun muistiinpanolaatikon tekstin, ohjaa takaisin bibtex-sivulle (`#notes-box`) |
+| `/references/<id>/tags` | POST | vaaditaan + CSRF | Lisää viitteeseen tagin (`tag`) bibtex-sivun tags-laatikosta, ohjaa takaisin bibtex-sivulle (`#tags-box`) |
+| `/references/<id>/tags/remove` | POST | vaaditaan + CSRF | Poistaa viitteestä tagin (`tag`); tagi poistuu kokonaan, jos se ei ole muissa viitteissä. Ohjaa bibtex-sivulle (`#tags-box`) |
 | `/references/delete` | POST | vaaditaan + CSRF | Poistaa listalla valitut viitteet (`reference_id`, useita), ohjaa listaukseen (`back`) |
 | `/references/bib` | POST | vaaditaan + CSRF | Palauttaa listalla valitut viitteet ladattavana tiedostona `references.bib`; jos mitään ei valittu, ohjaa listaukseen (`back`) |
 | `/reset_db` | GET | – | Vain testitilassa: tyhjentää tietokannan ja istunnon |
@@ -237,7 +266,7 @@ virheilmoituksen kanssa, ja käyttäjätunnus säilyy kentässä.
   jos ei ole (esim. tietokanta on luotu uudelleen), istunto tyhjennetään.
 * **CSRF:** jokainen istunto saa satunnaisen tunnisteen, joka on piilokenttänä
   kirjautuneen käyttäjän POST-lomakkeissa (lisäys, muokkaus, poisto,
-  muistiinpanot, valittujen viitteiden poisto ja .bib-tiedosto) ja tarkistetaan funktiolla
+  muistiinpanot, tagit, valittujen viitteiden poisto ja .bib-tiedosto) ja tarkistetaan funktiolla
   `check_csrf()` (virheellinen tai puuttuva → 403). Kirjautumis- ja
   rekisteröintilomakkeissa tunnistetta ei ole (istuntoa ei vielä ole).
 * **Uloskirjautuminen** on tavallinen linkki (`GET /logout`). Haittana on, että
@@ -373,6 +402,49 @@ viime kädessä tietokannan rajoitteella.
   pituuden 5000 merkkiin. Tyhjä teksti tallennetaan `NULL`ina.
 * Rakenteen päivitys (luku 5) lisää sarakkeen olemassa olevaan tietokantaan.
 
+### Tagit
+
+* Viitteeseen voi liittää tageja. Tagi näytetään aina pienenä laatikkona,
+  joka on vain hieman tekstiä suurempi (`.tag`: ohut viiva, pieni sisennys).
+  Tagin klikkaus avaa listauksen, jossa ovat kaikki viitteet, joissa tagi on
+  (`/references?tag=<tagi>`).
+* Tagit ovat aina järjestyksessä sen mukaan, kuinka monessa käyttäjän
+  viitteessä ne ovat, yleisin ensin; yhtä yleiset nimen mukaan
+  (`tag_repository.get_tags`, `get_tags_of_references`).
+* Tagit lisätään lisäys- ja muokkauslomakkeella. Lomakkeessa on
+  pilkuilla eroteltu kenttä `tags`; `tag_editor.js` korvaa sen tagilaatikoilla,
+  joissa kussakin on poistopainike `×`, ja niiden perässä on tagin näköinen
+  `+`. `+` avaa kentän yhdelle uudelle tagille; Enter lisää sen, sulkee
+  kentän ja tuo `+`:n takaisin, kuten bibtex-sivun tags-laatikossa. Pilkku ei
+  erota tageja, vaan se hylätään kuten palvelimella. Kenttä on tagin
+  näköisessä laatikossa, jonka `×` sulkee kentän lisäämättä mitään ja tuo `+`:n
+  takaisin; samoin Esc ja Enter tyhjässä kentässä. Kenttä ei sulkeudu fokuksen poistuessa, koska
+  sulkeminen siirtäisi alla olevaa sisältöä, ja klikkaus esim.
+  `add reference` -painikkeeseen voisi osua ohi. Skripti pitää piilotetun `tags`-kentän ajan tasalla,
+  ja lomake lähettää sen. Ilman JavaScriptiä tagit kirjoitetaan suoraan
+  kenttään pilkuilla eroteltuina. Kentät ehdottavat käyttäjän olemassa olevia
+  tageja (`<datalist id="tag-suggestions">`).
+* Bibtex-sivun tags-laatikossa (ks. Bibtex-sivu) ovat viitteen kaikki tagit,
+  kukin poistopainikkeen kanssa, ja lopussa `+`, joka lisää tagin suoraan
+  (`POST /references/<id>/tags`); kentän `×` sulkee sen. Ilman tageja
+  laatikossa on vain `+`.
+* Listauksessa tagit ovat yhdessä rivissä (ks. Listaus), eikä niitä voi siellä
+  lisätä tai poistaa.
+* `util.validate_tag`: tagi muutetaan pieniksi kirjaimiksi, välilyönnit
+  alusta ja lopusta poistetaan ja sisällä yhdistetään yhdeksi; enintään 30
+  merkkiä. Pilkku ei käy (se erottaa tagit lomakkeessa), eikä `+` (se on
+  lisäyspainike). `util.validate_tags` lukee lomakkeen tagit, poistaa
+  toistot ja sallii enintään 20 tagia viitettä kohden.
+* Tagi poistetaan tietokannasta, kun se ei ole enää missään viitteessä:
+  `tag_repository.delete_unused_tags` ajetaan aina, kun tagi voi menettää
+  viimeisen viitteensä (viitteen poisto, valittujen viitteiden poisto,
+  muokkauslomakkeen tallennus ja tagin poisto tags-laatikosta). Tagia ei voi
+  poistaa erikseen kaikista viitteistä.
+* Tagit eivät ole BibTeX-kenttä: ne eivät tulostu BibTeXiin eikä
+  `.bib`-tiedostoon, perushaku ei etsi niistä, eikä saman viitteen tunnistus
+  vertaa niitä. Hakua voi kuitenkin rajata tagin viitteisiin: tagin
+  listauksessa hakulomakkeessa on piilokenttä `tag`.
+
 ### Saman viitteen tunnistus
 
 * Viite on sama, jos sen tyyppi ja kaikki kentät ovat täsmälleen samat kuin
@@ -404,6 +476,21 @@ viime kädessä tietokannan rajoitteella.
   booktitle, school, institution, organization, howpublished ja publisher) sekä
   oikeassa reunassa himmeämmällä tyyppi ja avain. Muut kentät (volume, pages,
   doi, …) näkyvät vain bibtex-sivulla.
+* Viitteen tagit ovat yhdessä rivissä oikeassa reunassa valintaruudun
+  vasemmalla puolella, samalla rivillä kuin laatikon alin teksti
+  (julkaisupaikka, kapealla näytöllä tyyppi), yleisin ensin. Tagit eivät
+  kasvata laatikon korkeutta. Tagit ovat linkkejä, joten ne ovat
+  valintaruudun tavoin laatikon päälle asemoituja `.reference-item`-elementin
+  lapsia. `tag_overflow.js` asettaa rivin alimman tekstirivin kohdalle ja
+  antaa sen alkaa siitä, mihin teksti päättyy, eli tagit jakavat rivin
+  tekstin kanssa. Rivissä näytetään niin monta tagia kuin kokonaan mahtuu
+  (myös ikkunan koon muuttuessa). Rivin ja valintaruudun väliin on varattu
+  tila tekstille `...` (ei reunusta, ei toimintoa), joka näytetään, kun kaikki
+  tagit eivät mahdu. Ilman JavaScriptiä rivi on valintaruudun korkeudella
+  laatikon oikealla puoliskolla. Listauksessa ei ole `+`-painiketta, ja
+  tagittomassa viitteessä riviä ei ole.
+* Tagin listauksessa määrän perässä lukee `with the tag` ja tagi, esim.
+  `2 of 5 references with the tag testing`.
 * Tyhjässä listassa on linkki lisäyssivulle.
 
 ### Haku (perusversio)
@@ -480,27 +567,30 @@ viime kädessä tietokannan rajoitteella.
 
 ### Bibtex-sivu (`/references/<id>`)
 
+* Sivu on yksi 46 rem:n levyinen keskitetty palsta, jossa ovat ylhäältä alas
   painikerivi, muokkauslomake (vain muokatessa), kenttälaatikko ja sen alla
-  painikkeet `bibtex`, `apa` ja `notes`. Painikerivillä `back` on vasemmassa
-  reunassa ja `copy bibtex`, `edit` ja `delete` oikeassa reunassa. Painikkeet
-  pysyvät laatikoiden reunojen sisäpuolella myös kapealla näytöllä (flexbox,
-  rivitys tarvittaessa).
+  painikkeet `bibtex`, `apa`, `notes` ja `tags`. Painikerivillä `back` on
+  vasemmassa reunassa ja `copy bibtex`, `edit` ja `delete` oikeassa reunassa.
+  Painikkeet pysyvät laatikoiden reunojen sisäpuolella myös kapealla näytöllä
+  (flexbox, rivitys tarvittaessa).
 * Kenttälaatikossa (`#details`, `<dl>`) ovat tyyppi, avain ja jokainen täytetty
   kenttä samassa järjestyksessä kuin lomakkeessa. Kenttien nimet ovat lomakkeen
   nimiä ilman sulkeissa olevaa selitystä (`reference_types.SHORT_LABELS`), esim.
-* Kenttälaatikon alla vasemmalta oikealle `bibtex`, `apa` ja `notes`
+  `book title`. Kapealla näytöllä nimi on arvon yläpuolella.
+* Kenttälaatikon alla vasemmalta oikealle `bibtex`, `apa`, `notes` ja `tags`
   (`.box-toggle`). Ne näyttävät samalta kuin tyypin `more`-valikko: teksti ja
   ohuella viivalla piirretty kulma, joka kääntyy ylöspäin laatikon ollessa auki;
   avoimen laatikon painike on alleviivattu. Kukin avaa painikkeiden alle oman
   laatikkonsa: BibTeX (`#bibtex`, `<pre>`), lähdeluettelotyylinen viite
-  (`#citation`, `citation.to_citation`, ks. alla) tai muistiinpanot
-  (`#notes-box`). Laatikot ovat samannäköisiä (luokka `reference-box`).
+  (`#citation`, `citation.to_citation`, ks. alla), muistiinpanot
+  (`#notes-box`) tai tagit (`#tags-box`, ks. Tagit). Laatikot ovat
+  samannäköisiä (luokka `reference-box`).
 * Muistiinpanolaatikko on lomake, jonka tekstikentässä (`#notes-text`,
   tyhjänä harmaa `No notes.`) muistiinpanoja voi muokata suoraan. Sen alla
   ovat reunattomat tekstipainikkeet `save` ja `undo` (ks. Muistiinpanot).
   `save` on `bibtex`-painikkeen ja `undo` `apa`-painikkeen kohdalla: painikkeet,
   laatikot ja `save`/`undo` ovat samassa CSS-ruudukossa (`.reference-panels`,
-  kolme sisällön levyistä saraketta), ja painikerivi ja lomake osallistuvat
+  neljä sisällön levyistä saraketta), ja painikerivi ja lomake osallistuvat
   siihen `display: contents` -määreellä.
 * Laatikoista on auki enintään yksi; oletuksena kaikki ovat kiinni
   (`hidden`). `reference_boxes.js` avaa painetun painikkeen laatikon ja sulkee
@@ -526,17 +616,22 @@ viime kädessä tietokannan rajoitteella.
 ### Muokkaus (`/references/<id>/edit`)
 
 * `edit` avaa saman bibtex-sivun osoitteessa `/references/<id>/edit`:
-  kenttälaatikon yläpuolelle tulee muokkauslomake nykyisillä arvoilla ja
-  muistiinpanoilla, ja `edit`-painike on
-  täytetty mustaksi. Painikerivi pysyy lomakkeen yläpuolella.
+  painikerivin alla on vain muokkauslomake nykyisillä arvoilla,
+  muistiinpanoilla ja tageilla, ja `edit`-painike on täytetty mustaksi.
+  Kenttälaatikkoa ja sen alla olevia painikkeita ja laatikoita ei
+  muokatessa näytetä. BibTeX on sivulla piilotettuna, jotta `copy bibtex`
+  toimii (se kopioi tallennetun version).
 * Lomake käyttää samoja kenttiä kuin lisäyslomake (`reference_fields.html`,
   `reference_form.js`) ja samaa validointia. Kentät ovat kahdessa sarakkeessa,
   pitkät kentät (kirjoittaja, otsikko, julkaisu, avain) koko leveydellä.
   Myös tyypin voi vaihtaa; tällöin vanhan tyypin kentät tyhjennetään
   (`update_reference` asettaa jokaisen kenttäsarakkeen, puuttuvat `NULL`iksi).
-* Lomakkeen alla `save` ja `cancel`. `save` tallentaa ja ohjaa takaisin
-  bibtex-sivulle (lomake poissa, BibTeX päivittynyt). `cancel` on linkki samalle
-  sivulle, eli mitään ei tallenneta.
+* Lomakkeen alla `save` ja `cancel`. `save` tallentaa ja palaa samaan
+  muokkausnäkymään, jossa `cancel`-painikkeen oikealla puolella lukee `saved`.
+  Tieto välitetään flash-viestinä, jonka luokka on `saved`; `layout.html` ei
+  näytä sitä muiden ilmoitusten joukossa, joten se näkyy vain lomakkeessa
+  ja vain kerran. `cancel` on linkki bibtex-sivulle, eli se sulkee lomakkeen
+  tallentamatta mitään.
 * Avain: jos kenttä tyhjennetään, avain generoidaan uudelleen kirjoittajasta
   ja vuodesta. Viitteen oma nykyinen avain ei tällöin ole "varattu"
   (`get_cite_keys(..., exclude_id)`), joten `martin2008` ei muutu muotoon
@@ -561,9 +656,9 @@ viime kädessä tietokannan rajoitteella.
 ### Valittujen viitteiden poisto (`/references/delete`)
 
 * Jokaisen viitelaatikon oikeassa alakulmassa on valintaruutu. Ruudun viiva on
-  sama kuin laatikon, ja se on noin välilyönnin levyisen marginaalin päässä
+  ohut ja laatikon viivaa tummempi, ja ruutu on pienen marginaalin päässä
   laatikon reunasta. Valittuna ruudussa on kulmasta kulmaan ulottuva rasti,
-  joka piirretään samalla viivalla (CSS-gradientit, `appearance: none`).
+  joka piirretään ruudun viivalla (CSS-gradientit, `appearance: none`).
 * Viitelaatikko on kokonaan linkki, eikä linkin sisällä saa olla lomakekenttiä.
   Siksi valintaruutu on linkin vieressä yhteisessä `.reference-item`-elementissä
   ja asemoitu laatikon päälle. Ruudun klikkaus vain valitsee viitteen.
@@ -696,7 +791,7 @@ Bibtex-sivun lähdeviitelaatikon viite on APA:n kaltaisessa muodossa:
 | --- | --- |
 | `validation_test.py` | Käyttäjätunnuksen ja salasanan säännöt |
 | `user_repository_test.py` | Käyttäjän luonti, hajautus, uniikkius, kirjautumisen tarkistus |
-| `db_helper_test.py` | Taulujen luonti, nollaus ja tyhjennys; vanhan tietokannan päivitys (data, tunnisteet, uudet ja valinnaiset sarakkeet, indeksi ja rajoitteet säilyvät, vain kerran, epäonnistunut kopiointi jättää vanhan taulun) |
+| `db_helper_test.py` | Taulujen luonti, nollaus ja tyhjennys; tagitaulujen lisäys vanhaan tietokantaan; vanhan tietokannan päivitys (data, tunnisteet, uudet ja valinnaiset sarakkeet, indeksi ja rajoitteet säilyvät, viitteiden tagit säilyvät, vain kerran, epäonnistunut kopiointi jättää vanhan taulun) |
 | `login_test.py` | Reitit Flaskin testiasiakkaalla: ohjaukset, rekisteröinti, kirjautuminen, uloskirjautuminen, yläpalkki, `/reset_db` |
 | `reference_validation_test.py` | Tyyppimäärittelyt, viitteen ja avaimen validointi, aaltosulkeiden täsmäys, sukunimen poiminta, avaimen generointi |
 | `reference_repository_test.py` | Viitteen tallennus ja luku, avaimen uniikkius ja generointi, käyttäjäkohtaisuus, erikoismerkit, viiteavainrajoite |
@@ -711,6 +806,7 @@ Bibtex-sivun lähdeviitelaatikon viite on APA:n kaltaisessa muodossa:
 | `bib_file_test.py` | .bib-tiedosto valituista viitteistä: painike listalla, tiedoston sisältö ja järjestys, lataus (`Content-Disposition`), erikoismerkit, ei muutoksia, ei valintoja, vain omat viitteet, CSRF, kirjautuminen, repositorio |
 | `duplicate_test.py` | Saman viitteen tunnistus (sama tyyppi ja kentät, avaimesta riippumatta; yksi kenttä, tyyppi tai käyttäjä eri; muokattava viite ohitetaan), vahvistusikkuna lisäyksessä ja muokkauksessa, mitään ei tallenneta ennen vahvistusta, arvojen säilyminen, `confirm_duplicate`, ei ikkunaa tavallisesti |
 | `more_types_test.py` | Uusien tyyppien kentät ja pakolliset kentät, validointi, avain ilman kirjoittajaa tai vuotta, BibTeX ja lähdeluettelomuoto jokaiselle tyypille, listaus (toimittaja, n.d., julkaisupaikka), haku uusista kentistä ja tyypeistä, more-valikko lisäys- ja muokkauslomakkeessa sekä haussa |
+| `tags_test.py` | Tagin validointi (pienet kirjaimet, välilyönnit, pilkku, `+`, pituus, enimmäismäärä, toistot), tagit lisäys- ja muokkauslomakkeella, virheet ja arvojen säilyminen, ehdotukset, järjestys käytön mukaan, käyttämättömien tagien poisto (muokkaus, poisto, valittujen poisto, tagin poisto), käyttäjäkohtaisuus, listauksen tagit ilman `+`:aa, tagin listaus (pienet kirjaimet, erikoismerkit, haku tagin sisällä), ei haussa eikä BibTeXissä, tags-painike ja -laatikko, tagin lisäys ja poisto laatikosta (paluu hakuun, CSRF, kirjautuminen, toisen käyttäjän viite) |
 | `delete_selected_test.py` | Valittujen viitteiden tunnisteiden siivous, listan delete- ja select all -painike, lomake ja valintaruudut, poisto (yksi, useita, kaikki), ilmoitukset, paluu hakuun, back-osoitteen rajaus, ei valintoja, tuntemattomat tunnisteet, CSRF, kirjautuminen, toisen käyttäjän viitteet, repositorio |
 
 `conftest.py` asettaa `DATABASE_URL`:n väliaikaistiedostoon ennen sovelluksen
@@ -750,8 +846,9 @@ ehtojen yhdistäminen, osion pysyminen auki haun jälkeen, virheellinen vuosi,
 `show all` ja paluu hakutulokseen bibtex-sivulta.
 
 `edit_reference.robot` testaa muokkauksen ja poiston selaimessa: lomakkeen
-avautuminen kenttälaatikon yläpuolelle nykyisillä arvoilla, painikkeet lomakkeen
-yläpuolella, save ja cancel, tyypin ja avaimen vaihto, virheellinen arvo,
+avautuminen nykyisillä arvoilla ilman kenttälaatikkoa ja sen alla olevia
+painikkeita, painikkeet lomakkeen yläpuolella, save (lomake pysyy auki ja
+`saved` näkyy `cancel`-painikkeen oikealla puolella) ja cancel, tyypin ja avaimen vaihto, virheellinen arvo,
 muutoksen näkyminen BibTeXissä, tiedoissa ja listassa, paluu hakuun
 sekä poisto varmistuksineen (hyväksytty ja peruttu).
 
@@ -796,6 +893,16 @@ muistiinpanojen muokkaus lomakkeella sekä kirjoittaminen ja tallennus suoraan
 laatikossa (`save`, laatikko auki tallennuksen jälkeen, `undo` palauttaa
 tallennetun tai tyhjentää, tallentamaton muutos häviää, `save` `bibtex`-painikkeen
 ja `undo` `apa`-painikkeen kohdalla, leveys kapealla näytöllä).
+
+`tags.robot` testaa tagit selaimessa: tagien kirjoitus lisäyslomakkeella
+pienillä kirjaimilla yksi kerrallaan `+`:lla (Enter sulkee kentän), `+` ei käy tagiksi, tagin poisto
+lomakkeessa, Esc ja `×` sulkevat kentän (myös tags-laatikossa), tagilaatikon koko, listauksen tagirivi
+oikeassa reunassa valintaruudun vieressä alimman tekstirivin kohdalla yleisin
+ensin (myös kapealla näytöllä), `...` kun
+kaikki tagit eivät mahdu (myös kapealla näytöllä), ei `+`:aa listauksessa,
+tagin klikkaus, `tags`-painike `notes`-painikkeen vieressä, tags-laatikon tagit
+ja `+`, tagin lisäys ja poisto laatikossa, muokkauslomake sekä käyttämättömän
+tagin katoaminen viitteen poiston jälkeen.
 
 ### Skriptit
 

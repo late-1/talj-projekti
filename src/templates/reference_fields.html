@@ -29,6 +29,17 @@
         from the first author and the year, for example martin2008.</span>
     </p>
 
+    {#
+      The tags separated by commas. tag_editor.js shows them as boxes with a
+      button for removing each, and a + button for adding one.
+    #}
+    <p class="tags-field long" id="tags-field">
+      <label for="tags">tags (optional)</label>
+      <input type="text" name="tags" id="tags" value="{{ values.get('tags', '') }}"
+             maxlength="{{ limits.TAGS_MAX * (limits.TAG_MAX_LENGTH + 2) }}" />
+      <span class="muted hint" id="tags-hint">Separate the tags with commas.</span>
+    </p>
+
     <p class="notes-field long">
       <label for="notes">notes (optional)</label>
       <textarea name="notes" id="notes" rows="6"

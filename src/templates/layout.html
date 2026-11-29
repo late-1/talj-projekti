@@ -26,10 +26,11 @@
 
   {#
     notice: a message that something was done; toast: the same, but shown
-    only for a moment on top of the page (flash.js); others are errors
+    only for a moment on top of the page (flash.js); saved: shown by the edit
+    form next to its buttons, not here; others are errors
   #}
   {% set flashes = get_flashed_messages(with_categories=true) %}
-  {% for category, message in flashes %}
+  {% for category, message in flashes if category != "saved" %}
   <div class="flash{% if category in ["notice", "toast"] %} notice{% endif %}{% if category == "toast" %} toast{% endif %}"
        {%- if category == "toast" %} role="status"{% endif %}>
     {{ message }}

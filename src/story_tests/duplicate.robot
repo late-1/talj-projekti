@@ -106,7 +106,7 @@ Save in the dialog stores the edited reference
     Fill Text  id=title  Clean Code
     Click  id=save
     Click  id=duplicate-confirm
-    Get Element Count  id=reference-form  ==  0
+    Get Text  id=saved  ==  saved
     Get Text  id=bibtex  *=  title${SPACE*3}= {Clean Code}
     Go To  ${HOME_URL}/references
     Get Text  .reference-card >> nth=0 >> .reference-title  ==  Clean Code

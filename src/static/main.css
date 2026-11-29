@@ -2,6 +2,9 @@
   --text: #111111;
   --muted: #575757;
   --line: #d9d9d9;
+  --select-line: #8c8c8c;
+  /* bone white: the background of a selected reference */
+  --selected-background: #fefdfa;
   --background: #ffffff;
   --danger: #a12a2a;
   --edge: 2.5rem;
@@ -173,6 +176,10 @@ input[type="submit"]:hover,
   margin-top: 0.35rem;
 }
 
+.form .hint[hidden] {
+  display: none;
+}
+
 /* choosing the reference type */
 
 .type-choice {
@@ -313,6 +320,12 @@ input[type="submit"]:hover,
   text-underline-offset: 3px;
 }
 
+/* the clicked tag: "2 of 5 references with the tag [testing]" */
+.reference-count a.tag {
+  margin-left: 0.3rem;
+  text-decoration: none;
+}
+
 .no-results {
   margin: 0;
   color: var(--muted);
@@ -448,28 +461,27 @@ input[type="submit"]:hover,
 
 .reference-select {
   position: absolute;
-  /* about the width of one space from the line of the box */
-  right: calc(1px + 0.3em);
-  bottom: calc(1px + 0.3em);
-  width: 2rem;
-  height: 2rem;
+  /* a little apart from the line of the box */
+  right: calc(1px + 0.6rem);
+  bottom: calc(1px + 0.6rem);
+  width: 1.6rem;
+  height: 1.6rem;
   margin: 0;
   appearance: none;
   -webkit-appearance: none;
-  border: 1px solid #888888;
+  border: 1px solid var(--select-line);
   border-radius: 0;
   background: var(--background);
   cursor: pointer;
 }
 
 .reference-select:checked {
-  background-color: #c8e6c9;
-  /* a cross from corner to corner */
+  /* a cross from corner to corner, drawn with the line of the checkbox */
   background-image:
-    linear-gradient(to top right, transparent calc(50% - 0.5px), #333333 calc(50% - 0.5px),
-      #333333 calc(50% + 0.5px), transparent calc(50% + 0.5px)),
-    linear-gradient(to bottom right, transparent calc(50% - 0.5px), #333333 calc(50% - 0.5px),
-      #333333 calc(50% + 0.5px), transparent calc(50% + 0.5px));
+    linear-gradient(to top right, transparent calc(50% - 0.5px), var(--select-line) calc(50% - 0.5px),
+      var(--select-line) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom right, transparent calc(50% - 0.5px), var(--select-line) calc(50% - 0.5px),
+      var(--select-line) calc(50% + 0.5px), transparent calc(50% + 0.5px));
 }
 
 .reference-select:focus-visible {
@@ -477,12 +489,69 @@ input[type="submit"]:hover,
   outline-offset: 1px;
 }
 
+/*
+ * The tags of a reference: one row on the right, ending next to the checkbox
+ * and on the same level with it, which is the line of the lowest text of the
+ * box. tag_overflow.js lets the row start where that text ends; without
+ * JavaScript it is on the right half. Between the row and the checkbox there
+ * is room for "...".
+ */
+.reference-tags {
+  position: absolute;
+  left: 50%;
+  right: calc(1px + 0.6rem + 1.6rem + 0.5rem + 1.5rem + 0.4rem);
+  bottom: calc(1px + 0.6rem);
+  height: 1.6rem;
+  display: flex;
+  justify-content: flex-end;
+  /* the tags end on the same level as the checkbox */
+  align-items: flex-end;
+  gap: 0.4rem;
+  overflow: hidden;
+}
+
+.tags-more {
+  position: absolute;
+  right: calc(1px + 0.6rem + 1.6rem + 0.5rem);
+  bottom: calc(1px + 0.6rem);
+  width: 1.5rem;
+  /* the dots are on the line of the names of the tags */
+  padding: calc(0.05rem + 1px) 0;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.tags-more[hidden] {
+  display: none;
+}
+
 .reference-card {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.15rem 2rem;
-  padding: 1rem 1.25rem;
+  /*
+   * the space below the lowest text is the same as the space around the
+   * checkbox, so the checkbox ends on the line of the lowest text (and of the
+   * tags) and is as far from the bottom line of the box as from its right line
+   */
+  padding: 1rem 1.25rem 0.6rem;
   border: 1px solid var(--line);
+}
+
+/*
+ * a selected reference: the line of its box is black and a little thicker.
+ * The extra line is drawn inside the box, so nothing moves.
+ */
+.reference-item:has(.reference-select:checked) .reference-card {
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--text);
+  background-color: var(--selected-background);
+}
+
+/* the checkbox gets the same background; the tags stay white */
+.reference-select:checked {
+  background-color: var(--selected-background);
 }
 
 .reference-card:hover,
@@ -582,6 +651,11 @@ input[type="submit"]:hover,
   gap: 1rem;
 }
 
+/* "saved" next to the buttons of the edit form after saving */
+.saved-note {
+  align-self: center;
+}
+
 .bibtex,
 .reference-box {
   margin: 0;
@@ -613,7 +687,7 @@ input[type="submit"]:hover,
   margin: 0;
 }
 
-/* bibtex, apa and notes: buttons that look like the "more" menu, each opens its box */
+/* bibtex, apa, notes and tags: buttons that look like the "more" menu, each opens its box */
 
 /*
  * The buttons, the boxes and the save and undo buttons of the notes share one
@@ -622,7 +696,7 @@ input[type="submit"]:hover,
  */
 .reference-panels {
   display: grid;
-  grid-template-columns: repeat(3, max-content) 1fr;
+  grid-template-columns: repeat(4, max-content) 1fr;
   gap: 1rem 1.75rem;
 }
 
@@ -716,6 +790,96 @@ input[type="submit"]:hover,
 .box-toggle:focus-visible {
   outline: 1px solid var(--text);
   outline-offset: 3px;
+}
+
+/* a tag: its name in a box that is only a little bigger than the text */
+
+.tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35em;
+  margin: 0;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--select-line);
+  border-radius: 0;
+  background: var(--background);
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: var(--text);
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.tag[hidden] {
+  display: none;
+}
+
+a.tag:hover,
+a.tag:focus-visible,
+.tag-add:hover,
+.tag-add:focus-visible {
+  border-color: var(--text);
+  text-decoration: none;
+  outline: none;
+}
+
+.tag-add {
+  cursor: pointer;
+}
+
+/* the field of a new tag is in a box like a tag, with × for closing it */
+input[type="text"].tag-input {
+  width: 9em;
+  padding: 0;
+  border: none;
+  background: transparent;
+  line-height: inherit;
+}
+
+.tag-new:focus-within {
+  border-color: var(--text);
+}
+
+.tag-input::-webkit-calendar-picker-indicator {
+  display: none !important;
+}
+
+.tag-name {
+  color: inherit;
+}
+
+.tag-remove {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tag-remove:hover,
+.tag-remove:focus-visible {
+  color: var(--text);
+  outline: none;
+}
+
+.tags-box:not([hidden]),
+.tag-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tag-add-form {
+  display: contents;
+}
+
+.tag-editor {
+  margin-top: 0.4rem;
 }
 
 /* the notes in the add and edit forms: a bigger box than the one-line fields */

@@ -16,6 +16,8 @@ class Reference:
         # the user's own notes; not a BibTeX field, so not written to BibTeX.
         # The repository sets them when it reads or stores a reference.
         self.notes = None
+        # the tags of the reference, the most used first (set by the repository)
+        self.tags = []
 
     def __getattr__(self, name):
         # reference.author, reference.title, ...; None when the field is empty

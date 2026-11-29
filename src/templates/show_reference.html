@@ -3,6 +3,7 @@
 {% block title %}{{ reference.cite_key }}{% endblock %}
 
 {% block content %}
+{% from "tags.html" import tag_link, tag_suggestions %}
 <div class="bibtex-view">
   <div class="bibtex-toolbar">
     <a href="{{ back }}" class="button" id="back">back</a>
@@ -25,9 +26,14 @@
     <div class="form-actions">
       <input type="submit" value="save" id="save" />
       <a href="{{ show_url }}" class="button" id="cancel">cancel</a>
+      {% if get_flashed_messages(category_filter=["saved"]) %}
+      <span class="saved-note" id="saved" role="status">saved</span>
+      {% endif %}
     </div>
   </form>
-  {% endif %}
+  {# below the edit form there is nothing else; copy bibtex copies the saved BibTeX #}
+  <pre class="bibtex" id="bibtex" hidden>{{ bibtex }}</pre>
+  {% else %}
 
   <dl class="reference-box reference-data" id="details">
     <dt>type</dt>
@@ -41,7 +47,7 @@
   </dl>
 
   {#
-    Each button opens the box below the buttons and closes the others;
+    Each button (bibtex, apa, notes, tags) opens its box below the buttons and closes the others;
     by default all are closed (reference_boxes.js). Without JavaScript the
     buttons are hidden and the boxes are shown.
   #}
@@ -53,12 +59,18 @@
             aria-expanded="false" aria-controls="citation">apa</button>
     <button type="button" class="box-toggle" id="show-notes" data-box="notes-box"
             aria-expanded="false" aria-controls="notes-box">notes</button>
+    <button type="button" class="box-toggle" id="show-tags" data-box="tags-box"
+            aria-expanded="false" aria-controls="tags-box">tags</button>
   </div>
   <noscript>
     <style>
       .box-toggle { display: none; }
       .toggled-box[hidden] { display: block; }
       .notes-form[hidden] { display: contents; }
+      .tags-box[hidden] { display: flex; }
+      .tag-add { display: none; }
+      .tag-new[hidden] { display: inline-flex; }
+      .tag-cancel { display: none; }
     </style>
   </noscript>
 
@@ -78,13 +90,44 @@
     <button type="submit" class="text-button" id="save-notes">save</button>
     <button type="reset" class="text-button" id="undo-notes">undo</button>
   </form>
+
+  {#
+    All the tags of the reference, each with a button that takes it off the
+    reference, and + for adding a tag: it opens a field where the new tag is
+    written and Enter adds it, and × closes the field (tag_editor.js).
+  #}
+  <div class="reference-box tags-box toggled-box" id="tags-box" hidden>
+    {% for tag in reference.tags %}
+    <span class="tag">
+      {{- tag_link(tag, "tag-name") -}}
+      <button type="submit" class="tag-remove" form="remove-tag-form" name="tag" value="{{ tag }}"
+              aria-label="remove the tag {{ tag }}">×</button>
+    </span>
+    {% endfor %}
+    <form action="{{ tags_url }}" method="post" class="tag-add-form" id="add-tag-form">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}" />
+      <button type="button" class="tag tag-add" id="add-tag" aria-label="add a tag">+</button>
+      <span class="tag tag-new" id="new-tag-box" hidden>
+        <input type="text" name="tag" id="new-tag" class="tag-input" list="tag-suggestions"
+               maxlength="{{ limits.TAG_MAX_LENGTH }}" aria-label="new tag" />
+        <button type="button" class="tag-remove tag-cancel" id="cancel-new-tag"
+                aria-label="cancel the new tag">×</button>
+      </span>
+    </form>
   </div>
+  </div>
+  <form action="{{ remove_tag_url }}" method="post" id="remove-tag-form">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}" />
+  </form>
+  {% endif %}
+  {{ tag_suggestions(user_tags) }}
 </div>
 {% if duplicate %}
 {% with action="save" %}{% include "duplicate_dialog.html" %}{% endwith %}
 {% endif %}
 <script src="/static/copy.js"></script>
 <script src="/static/reference_boxes.js"></script>
+<script src="/static/tag_editor.js"></script>
 {% if editing %}
 <script src="/static/reference_form.js"></script>
 <script src="/static/type_choice.js"></script>

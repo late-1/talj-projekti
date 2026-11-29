@@ -28,8 +28,15 @@ Edit Form Should Be Closed
     Get Element Count  id=reference-form  ==  0
     Get Url  matches  ${HOME_URL}/references/\\d+(\\?back=.*)?$
 
+Save And Close The Form
+    # saving keeps the form open; cancel closes it
+    Click  id=save
+    Get Text  id=saved  ==  saved
+    Click  id=cancel
+    Edit Form Should Be Closed
+
 *** Test Cases ***
-Edit button opens the form above the details
+Edit button opens the form and hides the details and the boxes
     Get Element Count  id=reference-form  ==  0
     Click  id=edit
     Get Url  matches  ${HOME_URL}/references/\\d+/edit
@@ -40,10 +47,10 @@ Edit button opens the form above the details
     Get Text  id=pages  ==  12-34
     Get Text  id=cite_key  ==  martin2008
     Get Checkbox State  id=type-article  ==  checked
-    ${form}=  Get BoundingBox  id=reference-form
-    ${bibtex}=  Get BoundingBox  id=details
-    Should Be True  ${form}[y] + ${form}[height] <= ${bibtex}[y]
-    Should Be True  abs(${form}[x] - ${bibtex}[x]) < 2
+    # nothing is below the form
+    FOR  ${name}  IN  details  show-bibtex  show-citation  show-notes  show-tags
+        Get Element Count  id=${name}  ==  0
+    END
 
 Save and cancel buttons are below the fields
     Click  id=edit
@@ -57,20 +64,30 @@ Save and cancel buttons are below the fields
 Buttons stay above the form while editing
     Click  id=edit
     ${form}=  Get BoundingBox  id=reference-form
-    ${bibtex}=  Get BoundingBox  id=details
     FOR  ${button}  IN  back  copy  edit  delete
         ${box}=  Get BoundingBox  id=${button}
         Should Be True  ${box}[y] + ${box}[height] <= ${form}[y]
-        Should Be True  ${box}[x] >= ${bibtex}[x] - 1
-        Should Be True  ${box}[x] + ${box}[width] <= ${bibtex}[x] + ${bibtex}[width] + 1
+        Should Be True  ${box}[x] >= ${form}[x] - 1
+        Should Be True  ${box}[x] + ${box}[width] <= ${form}[x] + ${form}[width] + 1
     END
 
-Save updates the BibTeX and closes the form
+Save keeps the form open and shows saved next to cancel
     Click  id=edit
+    Get Element Count  id=saved  ==  0
     Fill Text  id=title  Cleaner Code
     Fill Text  id=year  2009
     Fill Text  id=pages  ${EMPTY}
     Click  id=save
+    Get Url  matches  ${HOME_URL}/references/\\d+/edit
+    Get Text  id=title  ==  Cleaner Code
+    Get Text  id=saved  ==  saved
+    ${cancel}=  Get BoundingBox  id=cancel
+    ${saved}=  Get BoundingBox  id=saved
+    Should Be True  ${cancel}[x] + ${cancel}[width] < ${saved}[x]
+    Should Be True  abs(${cancel}[y] + ${cancel}[height] / 2 - ${saved}[y] - ${saved}[height] / 2) < 2
+    Get Element Count  .flash  ==  0
+    # the saved changes are on the page of the reference
+    Click  id=cancel
     Edit Form Should Be Closed
     Get Text  id=bibtex  *=  title${SPACE*3}= {Cleaner Code}
     Get Text  id=bibtex  *=  year${SPACE*4}= {2009}
@@ -93,8 +110,7 @@ Type can be changed while editing
     Get Element States  id=journal  contains  hidden
     Get Element States  id=publisher  contains  visible  enabled
     Fill Text  id=publisher  Prentice Hall
-    Click  id=save
-    Edit Form Should Be Closed
+    Save And Close The Form
     Get Text  id=bibtex  *=  @book{martin2008,
     Get Text  id=bibtex  *=  publisher = {Prentice Hall}
     Get Text  id=bibtex  not contains  journal

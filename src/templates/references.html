@@ -3,6 +3,7 @@
 {% block title %}{{ search.query or "References" }}{% endblock %}
 
 {% block content %}
+{% from "tags.html" import tag_link %}
 {% if total %}
 <div class="reference-list">
   <form action="/references" method="get" class="search" role="search">
@@ -11,6 +12,8 @@
       <input type="text" name="query" id="query" value="{{ search.query }}" maxlength="{{ limits.SEARCH_MAX_LENGTH }}"
              placeholder="search by author, title, year or anything else" />
       <input type="submit" value="search" id="search" />
+      {# a search within the references of the clicked tag #}
+      {% if search.tag %}<input type="hidden" name="tag" value="{{ search.tag }}" />{% endif %}
 
       {# the summary is the advanced button; the fields are shown while it is open #}
       <details class="advanced" id="advanced" {% if advanced_open %}open{% endif %}>
@@ -71,6 +74,7 @@
   <p class="muted reference-count">
     {%- if searching -%}
     {{ references | length }} of {{ total }} {{ "reference" if total == 1 else "references" }}
+    {%- if tag %} with the tag {{ tag_link(tag) }}{% endif %}
     <a href="/references" id="clear-search">show all</a>
     {%- else -%}
     {{ total }} {{ "reference" if total == 1 else "references" }}
@@ -90,6 +94,17 @@
   </a>
   <input type="checkbox" class="reference-select" name="reference_id" value="{{ reference.id }}"
          id="select-{{ reference.id }}" form="delete-selected-form" aria-label="select {{ reference.title or reference.cite_key }}" />
+  {#
+    The tags in one row on the right next to the checkbox, on the line of the
+    lowest text, the most used first: as many as fit, and ... when some do not
+    (tag_overflow.js)
+  #}
+  {% if reference.tags %}
+  <div class="reference-tags">
+    {% for tag in reference.tags %}{{ tag_link(tag) }}{% endfor %}
+  </div>
+  <span class="tags-more" hidden>...</span>
+  {% endif %}
   </div>
   {% endfor %}
   {% else %}
@@ -97,6 +112,7 @@
   {% endif %}
 </div>
 <script src="/static/select.js"></script>
+<script src="/static/tag_overflow.js"></script>
 <script src="/static/type_choice.js"></script>
 {% else %}
 <p class="empty">No references yet. <a href="/add">Add the first one.</a></p>

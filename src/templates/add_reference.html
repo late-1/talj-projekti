@@ -12,9 +12,12 @@
     <input type="submit" value="add reference" />
   </form>
 </div>
+{% from "tags.html" import tag_suggestions %}
+{{ tag_suggestions(user_tags) }}
 {% if duplicate %}
 {% with action="add" %}{% include "duplicate_dialog.html" %}{% endwith %}
 {% endif %}
 <script src="/static/reference_form.js"></script>
 <script src="/static/type_choice.js"></script>
+<script src="/static/tag_editor.js"></script>
 {% endblock %}

@@ -1,5 +1,33 @@
 # Muutosloki
 
+## 1.5.0
+
+### Ominaisuudet
+
+- Tagit viitteille: tageja lisätään lisäys- ja muokkauslomakkeella (`+`,
+  yksi kerrallaan) tai viitteen sivun `tags`-laatikossa, ja tagin voi poistaa
+  viitteestä (`×`). Tagit näytetään pienillä kirjaimilla, yleisin ensin
+- Listauksessa viitteen tagit näkyvät viitteen alareunassa valintaruudun
+  vasemmalla puolella; tagin klikkaus näyttää kaikki viitteet, joissa tagi on
+- Tagi, joka ei ole enää missään viitteessä, poistuu itsestään
+- Muokkausnäkymässä `save` tallentaa ja pysyy näkymässä, ja `cancel`-painikkeen
+  oikealle puolelle tulee teksti `saved`
+
+### Muutokset
+
+- Valintaruutu on uudistettu: valitun viitteen laatikon reunus on tumma ja
+  paksumpi ja tausta luunvalkoinen (korvaa aiemman valintaruudun
+  kontrastimuutoksen)
+- Muokkausnäkymässä lomakkeen alla ei näytetä muuta
+- Tietokantaan tulevat taulut `tags` ja `reference_tags`; klusterilla
+  tietokanta päivitetään julkaisun jälkeen komennolla
+  `db_helper.py --if-missing` datan säilyttäen
+
+### Laadunvarmistus
+
+- Yksikkö- ja Robot Framework -testit tageille ja muokkausnäkymän
+  tallennukselle
+
 ## 1.4.0
 
 ### Ominaisuudet

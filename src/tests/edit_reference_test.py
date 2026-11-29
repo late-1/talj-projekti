@@ -145,7 +145,7 @@ def test_save_updates_the_reference(client, actions, reference):
     response = edit(client, actions, reference.id, title="Cleaner Code", year="2009",
                     volume="13", cite_key="martin2008")
     assert response.status_code == 302
-    assert response.headers["Location"] == f"/references/{reference.id}"
+    assert response.headers["Location"] == f"/references/{reference.id}/edit"
 
     references = own_references(actions)
     assert len(references) == 1
@@ -157,19 +157,19 @@ def test_save_updates_the_reference(client, actions, reference):
     }
 
 
-def test_after_save_the_bibtex_is_updated_and_the_form_is_gone(client, actions, reference):
+def test_after_save_the_bibtex_is_updated_and_the_form_stays_open(client, actions, reference):
     response = edit(client, actions, reference.id, title="Cleaner Code", cite_key="martin2008")
     page = text_of(client.get(response.headers["Location"]))
     assert "title   = {Cleaner Code}" in bibtex_on_page(page)
     assert "pages" not in bibtex_on_page(page)
-    assert 'id="reference-form"' not in page
+    assert 'id="reference-form"' in page
 
 
 def test_save_returns_to_the_page_with_the_same_back_address(client, actions, reference):
     response = edit(client, actions, reference.id, back="/references?query=clean",
                     cite_key="martin2008")
     assert response.headers["Location"] == \
-        f"/references/{reference.id}?back=%2Freferences%3Fquery%3Dclean"
+        f"/references/{reference.id}/edit?back=%2Freferences%3Fquery%3Dclean"
 
 
 def test_save_can_change_the_key(client, actions, reference):
