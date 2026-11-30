@@ -79,6 +79,7 @@ src/
   static/tag_editor.js       tagien lisäys +-painikkeella (lomakkeet ja tags-laatikko)
   static/tag_overflow.js     listauksen tagirivi: mahtuvat tagit ja ...
   static/dialog.js           saman viitteen vahvistusikkunan avaus
+  static/theme_menu.js       yläpalkin theme-valikon sulkeminen
   static/select.js           listan valintaruudut: select all / unselect,
                              create .bib- ja delete-painikkeen tila, varmistus
   tests/                     pytest-testit
@@ -231,6 +232,7 @@ tietokanta alustetaan käsin, ks. luku 11.
 | `/register` | GET | ei | Rekisteröintilomake (kirjautunut ohjataan `/`) |
 | `/register` | POST | ei | Luo käyttäjän, kirjaa sisään, ohjaa `/` |
 | `/logout` | GET | – | Tyhjentää istunnon, ohjaa `/login` |
+| `/theme/<light\|dark\|purple\|blue\|green>` | GET | – | Tallentaa värityksen evästeeseen `theme` ja palaa sivulle `next` (vain sovelluksen omat osoitteet, `util.local_url`) |
 | `/add` | GET | vaaditaan | Viitteen lisäyslomake; `?type=book` valitsee tyypin valmiiksi |
 | `/add` | POST | vaaditaan + CSRF | Validoi ja tallentaa viitteen, ohjaa `/add?type=<tyyppi>` |
 | `/references` | GET | vaaditaan | Omien viitteiden listaus, uusin ensin. Hakuparametrit: `query`, `author`, `title`, `venue`, `key`, `year_from`, `year_to`, `type` sekä `tag` (klikatun tagin viitteet). Tyhjät ja tuntemattomat parametrit pudotetaan osoitteesta uudelleenohjauksella |
@@ -611,7 +613,7 @@ viime kädessä tietokannan rajoitteella.
 * Viite haetaan aina ehdolla `user_id = kirjautunut käyttäjä`. Toisen käyttäjän
   viite antaa saman 404-vastauksen kuin olematon, eikä paljasta viitteen
   olemassaoloa.
-* Yläpalkissa `view / search` on alleviivattu myös bibtex-sivulla.
+* Yläpalkissa `view` on alleviivattu myös bibtex-sivulla.
 
 ### Muokkaus (`/references/<id>/edit`)
 
@@ -767,8 +769,35 @@ Bibtex-sivun lähdeviitelaatikon viite on APA:n kaltaisessa muodossa:
 ## 9. Käyttöliittymä
 
 * **Yläpalkki** (vain kirjautuneelle, kaikilla sivuilla): vasemmalla `add` ja
-  `view / search`, keskellä sovelluksen nimi, oikealla `log out`. Sivu, jolla
-  ollaan, on alleviivattu (luokka `active`, päätellään `request.endpoint`ista).
+  `view`, keskellä sovelluksen nimi, oikealla `theme`-valikko ja `log out`.
+  Sivu, jolla ollaan, on alleviivattu (luokka `active`). `theme` näyttää
+  samalta kuin tyypin `more`-valikko ja bibtex-sivun `bibtex`-, `apa`-,
+  `notes`- ja `tags`-painikkeet (teksti ja ohut kulma, `<details>`), ja sen
+  alla aukeavassa laatikossa ovat `dark`, `light`, `purple`, `blue` ja `green`; valittu on
+  alleviivattu.
+  `theme_menu.js` sulkee valikon Escillä ja ulkopuolelle klikattaessa.
+  Kapealla näytöllä sovelluksen nimi on omalla rivillään ylimpänä
+  ja linkit sen alla.
+* **Väritys (theme: dark / light / purple / blue / green):** valinta tallennetaan evästeeseen `theme` (vuoden
+  ajaksi), ja palvelin asettaa sen `<html data-theme="...">`-attribuuttiin, joten
+  sivu piirtyy heti oikeilla väreillä. Oletus on `light`. Kaikki värit ovat
+  `main.css`:n muuttujia (`--text`, `--background`, `--muted`, `--line`, …), ja
+  tumma väritys (`:root[data-theme="dark"]`) vaihtaa vain niiden arvot:
+  valkoisen tilalla on hieman ruskeansävyinen tummanharmaa (`#2a2724`) ja
+  mustan ja tummanharmaan tilalla luunvalkoinen (`#ede8df`). Valitun viitteen
+  tausta (`--selected-background`) on vaaleassa värityksessä luunvalkoinen ja
+  tummassa hieman muuta taustaa vaaleampi. `purple`: tausta tumma
+  sinertävänharmaa (`#1f1f28`), teksti violetti (`#b2a2cc`), laatikoiden
+  reunat harmaansiniset (`#54546d`), himmeämmät tekstit hieman tummempaa violettia (`#8a7ca9`) ja
+  valitun viitteen tausta aavistuksen muuta taustaa vaaleampi (`#272733`);
+  yläpalkin tekstit ovat luunvalkoiset (`#ede8df`). `blue` on sama kuin
+  `purple`, mutta violetin tilalla on harmaansininen samalla vaaleudella ja
+  samoilla sävyeroilla (tausta `#1f2328`, teksti `#b0c1d4`, himmeät tekstit
+  `#7c91a9`, reunat `#54606d`, valitun viitteen tausta `#272d33`). `green`
+  on samanlainen, mutta sävy on vihreä aavistuksen turkoosiin päin (tausta
+  `#1f2825`, teksti `#b0d4c7`, himmeät tekstit `#7ca998`, reunat `#546d64`,
+  valitun viitteen tausta `#27332f`). Lomakekentät ja vierityspalkit
+  seuraavat väritystä (`color-scheme`).
 * **Kirjautumis- ja rekisteröintisivu:** ei yläpalkkia, vain sovelluksen nimi
   lomakkeen yläpuolella. Kirjautumissivulla `register`-painike vie
   rekisteröintisivulle, jolta pääsee takaisin painikkeella `back to log in`.
@@ -799,7 +828,7 @@ Bibtex-sivun lähdeviitelaatikon viite on APA:n kaltaisessa muodossa:
 | `citation_test.py` | Lähdeluettelomuoto kaikille tyypeille pakollisilla ja kaikilla kentillä, kirjoittajien yhdistäminen, pisteet, sivuvälit, escapointi |
 | `references_test.py` | Listaus (sisältö, järjestys, vain omat viitteet, escapointi), bibtex-sivu (sisältö, painikkeiden järjestys, laatikoiden järjestys, lähdeviite- ja kenttälaatikko sekä niiden escapointi, 404 toisen käyttäjän viitteelle), back-osoitteen rajaus |
 | `notes_test.py` | Muistiinpanojen validointi (rivinvaihdot, tyhjä, pituusraja), lomakkeen kenttä, tallennus kaikilla tyypeillä, arvon säilyminen virheessä, muokkaus ja poisto, ei vaikuta saman viitteen tunnistukseen eikä hakuun, ei BibTeXissä, lähdeviitteessä eikä .bib-tiedostossa, bibtex-sivun painikkeet ja laatikot (järjestys, oletuksena kiinni, toiminta ilman JavaScriptiä), muistiinpanojen tallennus laatikosta (save ja undo, vain muistiinpanot muuttuvat, tyhjennys, paluu hakuun, pituusraja, CSRF, kirjautuminen, toisen käyttäjän viite) |
-| `edit_reference_test.py` | Bibtex-sivun edit- ja delete-painikkeet, muokkauslomake (nykyiset arvot, sijainti, back-osoitteen säilyminen), tallennus (kentät, tyypin vaihto, avaimen vaihto ja uudelleengenerointi, virhetilanteet), poisto, kirjautumis- ja CSRF-vaatimus, toisen käyttäjän viitteet |
+| `edit_reference_test.py` | Bibtex-sivun edit- ja delete-painikkeet, muokkauslomake (nykyiset arvot, sijainti, ei muuta lomakkeen alla, back-osoitteen säilyminen), tallennus (lomake pysyy auki, `saved` kerran `cancel`-painikkeen oikealla puolella, ei epäonnistuneessa tallennuksessa; kentät, tyypin vaihto, avaimen vaihto ja uudelleengenerointi, virhetilanteet), poisto, kirjautumis- ja CSRF-vaatimus, toisen käyttäjän viitteet |
 | `add_reference_test.py` | Lisäysreitti: lomake, kaikki kolme tyyppiä, virhetilanteet, arvojen säilyminen ja escapointi, kirjautumis- ja CSRF-vaatimus |
 | `search_test.py` | Hakusanojen pilkkominen, haku jokaisesta kentästä, kirjainkoko ja ääkköset, usea sana, erikoismerkit, vain omat viitteet, listaussivun hakulomake ja tulokset, paluu hakuun |
 | `advanced_search_test.py` | Hakuparametrien siivous ja validointi, jokainen suodatin erikseen ja yhdessä, ero perushakuun, erikoismerkit, vain omat viitteet, listaussivun advanced-osio (auki/kiinni, arvojen säilyminen), osoitteen siistiminen, virheelliset arvot, paluu hakuun |
@@ -807,6 +836,7 @@ Bibtex-sivun lähdeviitelaatikon viite on APA:n kaltaisessa muodossa:
 | `duplicate_test.py` | Saman viitteen tunnistus (sama tyyppi ja kentät, avaimesta riippumatta; yksi kenttä, tyyppi tai käyttäjä eri; muokattava viite ohitetaan), vahvistusikkuna lisäyksessä ja muokkauksessa, mitään ei tallenneta ennen vahvistusta, arvojen säilyminen, `confirm_duplicate`, ei ikkunaa tavallisesti |
 | `more_types_test.py` | Uusien tyyppien kentät ja pakolliset kentät, validointi, avain ilman kirjoittajaa tai vuotta, BibTeX ja lähdeluettelomuoto jokaiselle tyypille, listaus (toimittaja, n.d., julkaisupaikka), haku uusista kentistä ja tyypeistä, more-valikko lisäys- ja muokkauslomakkeessa sekä haussa |
 | `tags_test.py` | Tagin validointi (pienet kirjaimet, välilyönnit, pilkku, `+`, pituus, enimmäismäärä, toistot), tagit lisäys- ja muokkauslomakkeella, virheet ja arvojen säilyminen, ehdotukset, järjestys käytön mukaan, käyttämättömien tagien poisto (muokkaus, poisto, valittujen poisto, tagin poisto), käyttäjäkohtaisuus, listauksen tagit ilman `+`:aa, tagin listaus (pienet kirjaimet, erikoismerkit, haku tagin sisällä), ei haussa eikä BibTeXissä, tags-painike ja -laatikko, tagin lisäys ja poisto laatikosta (paluu hakuun, CSRF, kirjautuminen, toisen käyttäjän viite) |
+| `theme_test.py` | Teemat ja niiden järjestys, tuntematon teema on light, paluuosoitteen rajaus sovelluksen omiin sivuihin, oletuksena light, valinnan tallennus evästeeseen (HttpOnly, SameSite, vuosi) ja säilyminen, paluu samaan hakuun, ei ohjausta toiselle sivustolle, tuntematon teema 404, toimii ilman kirjautumista, theme-valikko yläpalkissa (paikka, teemat, paluuosoite, valittu merkitty), ei valikkoa kirjautumissivulla, jokaisen tumman teeman värit |
 | `delete_selected_test.py` | Valittujen viitteiden tunnisteiden siivous, listan delete- ja select all -painike, lomake ja valintaruudut, poisto (yksi, useita, kaikki), ilmoitukset, paluu hakuun, back-osoitteen rajaus, ei valintoja, tuntemattomat tunnisteet, CSRF, kirjautuminen, toisen käyttäjän viitteet, repositorio |
 
 `conftest.py` asettaa `DATABASE_URL`:n väliaikaistiedostoon ennen sovelluksen
@@ -903,6 +933,14 @@ kaikki tagit eivät mahdu (myös kapealla näytöllä), ei `+`:aa listauksessa,
 tagin klikkaus, `tags`-painike `notes`-painikkeen vieressä, tags-laatikon tagit
 ja `+`, tagin lisäys ja poisto laatikossa, muokkauslomake sekä käyttämättömän
 tagin katoaminen viitteen poiston jälkeen.
+
+`theme.robot` testaa teemat selaimessa: `theme`-valikon paikka `log out`
+-painikkeen vasemmalla puolella ja ulkoasu (ohut kulma), teemat valikossa ja
+`light` valittuna aluksi, värien vaihtuminen ja paluu samaan hakuun, valinnan
+säilyminen muilla sivuilla ja kirjautumissivulla, jokaisella teemalla oma
+tausta, valitun viitteen vaaleampi tausta tummassa teemassa, luunvalkoiset
+yläpalkin tekstit purple-, blue- ja green-teemoissa, sulkeminen Escillä ja
+ulkopuolelle klikkaamalla sekä yläpalkki kapealla näytöllä.
 
 ### Skriptit
 

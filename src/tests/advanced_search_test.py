@@ -227,7 +227,8 @@ def test_advanced_part_is_closed_by_default(client, logged_in):
 
 def test_advanced_part_is_below_the_search_field(client, logged_in):
     page = page_of(client, "/references")
-    assert page.index('name="query"') < page.index("<details") < page.index("reference-card")
+    assert (page.index('name="query"') < page.index('<details class="advanced"')
+            < page.index("reference-card"))
 
 
 def test_advanced_part_has_fields(client, logged_in):
@@ -241,7 +242,7 @@ def test_advanced_part_has_fields(client, logged_in):
         )
     assert '<input type="radio" name="type" id="type-any" value="" checked />' in advanced
     # everything is in the same form with the basic search field
-    tags = ["<form", "<details", 'id="advanced-fields"', "</form>"]
+    tags = ["<form", '<details class="advanced"', 'id="advanced-fields"', "</form>"]
     positions = [page.index(tag) for tag in tags]
     assert positions == sorted(positions)
 

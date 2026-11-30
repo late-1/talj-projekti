@@ -11,7 +11,7 @@ Reset Application And Add References
     Add Reference  article  Martin, Robert  Clean Code  journal  Journal of Software  2008
     Add Reference  book  Fowler, Martin  Refactoring  publisher  Addison-Wesley  1999
     Add Reference  inproceedings  Vihavainen, Arto  Extreme Apprenticeship  booktitle  Proceedings of SIGCSE  2011
-    Click  .nav-left >> text=view / search
+    Click  .nav-left >> text=view
 
 Add Reference
     [Arguments]  ${type}  ${author}  ${title}  ${venue_field}  ${venue}  ${year}

@@ -165,6 +165,39 @@ def test_after_save_the_bibtex_is_updated_and_the_form_stays_open(client, action
     assert 'id="reference-form"' in page
 
 
+def test_after_save_saved_is_shown_once_right_of_cancel(client, actions, reference):
+    # the message about adding the reference is shown first
+    client.get("/references")
+    response = edit(client, actions, reference.id, title="Cleaner Code", cite_key="martin2008")
+    page = text_of(client.get(response.headers["Location"]))
+    assert '<span class="saved-note" id="saved" role="status">saved</span>' in page
+    assert page.index('id="cancel"') < page.index('id="saved"')
+    # saved is not shown with the other messages
+    assert 'class="flash' not in page
+    # loading the page again does not show it any more
+    assert 'id="saved"' not in text_of(client.get(response.headers["Location"]))
+
+
+def test_edit_page_does_not_tell_saved_before_saving(client, actions, reference):
+    assert 'id="saved"' not in text_of(client.get(f"/references/{reference.id}/edit"))
+
+
+def test_failed_save_does_not_tell_saved(client, actions, reference):
+    page = text_of(edit(client, actions, reference.id, year="20x8"))
+    assert "Year must be a four-digit number" in page
+    assert 'id="saved"' not in page
+
+
+def test_edit_page_has_nothing_below_the_form(client, actions, reference):
+    page = text_of(client.get(f"/references/{reference.id}/edit"))
+    # no fields box, and no bibtex, apa, notes or tags buttons or boxes
+    for name in ["details", "show-bibtex", "show-citation", "show-notes", "show-tags",
+                 "citation", "notes-box", "tags-box"]:
+        assert f'id="{name}"' not in page
+    # the BibTeX is there, hidden, only for copy bibtex
+    assert '<pre class="bibtex" id="bibtex" hidden>' in page
+
+
 def test_save_returns_to_the_page_with_the_same_back_address(client, actions, reference):
     response = edit(client, actions, reference.id, back="/references?query=clean",
                     cite_key="martin2008")

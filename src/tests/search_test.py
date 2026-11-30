@@ -170,7 +170,7 @@ def test_list_has_search_form(client, logged_in):
     assert '<form action="/references" method="get" class="search"' in page
     assert 'name="query"' in page
     # only the basic field is visible by default: the advanced part is closed
-    visible = page[:page.index("<details")]
+    visible = page[:page.index('<details class="advanced"')]
     assert visible.count('<input type="text"') == 1
     assert '<details class="advanced" id="advanced" >' in page
     assert "3 references" in page

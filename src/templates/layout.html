@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="{{ theme }}">
 
 <head>
   <meta charset="utf-8" />
@@ -13,12 +13,22 @@
   <nav class="top-bar">
     <div class="nav-left">
       <a href="/add" {% if request.endpoint == "add_reference" %}class="active" aria-current="page"{% endif %}>add</a>
-      <a href="/references" {% if request.endpoint in ["list_references", "show_reference", "edit_reference"] %}class="active" aria-current="page"{% endif %}>view / search</a>
+      <a href="/references" {% if request.endpoint in ["list_references", "show_reference", "edit_reference"] %}class="active" aria-current="page"{% endif %}>view</a>
     </div>
     <div class="nav-center">
       <span class="brand">bibtexgen</span>
     </div>
     <div class="nav-right">
+      {# the colors of the pages in a menu like the more menu; the chosen one is underlined #}
+      <details class="theme-menu" id="theme-menu">
+        <summary>theme</summary>
+        <div class="theme-menu-list">
+          {% for name in limits.THEMES %}
+          <a href="/theme/{{ name }}?{{ {'next': request.full_path} | urlencode }}" id="theme-{{ name }}"
+             {%- if theme == name %} class="active" aria-current="true"{% endif %}>{{ name }}</a>
+          {% endfor %}
+        </div>
+      </details>
       <a href="/logout">log out</a>
     </div>
   </nav>
@@ -40,6 +50,9 @@
   <main>
   {% block content %}{% endblock %}
   </main>
+  {% if session.user_id %}
+  <script src="/static/theme_menu.js"></script>
+  {% endif %}
   {% if flashes | selectattr(0, "equalto", "toast") | list %}
   <script src="/static/flash.js"></script>
   {% endif %}

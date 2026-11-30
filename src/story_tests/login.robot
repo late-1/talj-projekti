@@ -68,12 +68,12 @@ User can log out
 
 Top bar links work and the current page is underlined
     Submit Registration  maija  ${PASSWORD}  ${PASSWORD}
-    Get Text  .nav-left a.active  ==  view / search
+    Get Text  .nav-left a.active  ==  view
     Get Style  .nav-left a.active  text-decoration-line  ==  underline
     Click  .nav-left >> text=add
     Get Url  ==  ${HOME_URL}/add
     Get Text  .nav-left a.active  ==  add
     Get Element Count  .nav-left a  ==  2
-    Get Text  .nav-right a  ==  log out
-    Click  .nav-left >> text=view / search
+    Get Text  .nav-right a >> nth=-1  ==  log out
+    Click  .nav-left >> text=view
     Get Url  ==  ${HOME_URL}/references

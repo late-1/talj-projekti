@@ -11,7 +11,7 @@ Reset Application And Add References
     Add Article  Martin, Robert  Clean Code  2008
     Add Article  Fowler, Martin  Refactoring  1999
     Add Article  Mäkelä, Äänis  Extreme Apprenticeship  2011
-    Click  .nav-left >> text=view / search
+    Click  .nav-left >> text=view
 
 Add Article
     [Arguments]  ${author}  ${title}  ${year}

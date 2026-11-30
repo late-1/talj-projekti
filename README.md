@@ -46,6 +46,8 @@ Nykyiset ominaisuudet:
 * viitteen sivulla ylimpänä kaikki täytetyt kentät, ja niiden alla painikkeet
   `bibtex`, `apa`, `notes` ja `tags`, joista kukin avaa oman laatikkonsa:
   BibTeX, lähdeluettelotyylinen viite, muistiinpanot tai tagit
+* väritykset: valitaan yläpalkin `theme`-valikosta (`dark`, `light`,
+  `purple`, `blue` tai `green`), ja valinta säilyy selaimessa
 
 ## Definition of Done
 

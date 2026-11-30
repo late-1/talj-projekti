@@ -7,7 +7,73 @@
   --selected-background: #fefdfa;
   --background: #ffffff;
   --danger: #a12a2a;
+  /* the page behind a dialog */
+  --backdrop: rgba(255, 255, 255, 0.75);
   --edge: 2.5rem;
+}
+
+/*
+ * Dark mode (dark in the top bar): a slightly brown dark grey instead of
+ * white, and bone white instead of black and dark grey. A selected reference
+ * is a little lighter than the others.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --text: #ede8df;
+  --muted: #a8a197;
+  --line: #4f4a44;
+  --select-line: #8f887f;
+  --selected-background: #37332f;
+  --background: #2a2724;
+  --danger: #e58f84;
+  --backdrop: rgba(42, 39, 36, 0.75);
+}
+
+/*
+ * Purple: purple text on a dark blue-grey (muted texts a darker purple),
+ * and the lines of the boxes in the grey of line numbers. A selected reference is a shade lighter than the
+ * background.
+ */
+:root[data-theme="purple"] {
+  color-scheme: dark;
+  --text: #b2a2cc;
+  /* the grey texts are a slightly darker purple */
+  --muted: #8a7ca9;
+  --line: #54546d;
+  --select-line: #54546d;
+  --selected-background: #272733;
+  --background: #1f1f28;
+  --danger: #e46876;
+  --backdrop: rgba(31, 31, 40, 0.75);
+}
+
+/*
+ * Blue: the purple theme with grey blue in place of purple; the same
+ * lightness and the same differences between the shades
+ */
+:root[data-theme="blue"] {
+  color-scheme: dark;
+  --text: #b0c1d4;
+  --muted: #7c91a9;
+  --line: #54606d;
+  --select-line: #54606d;
+  --selected-background: #272d33;
+  --background: #1f2328;
+  --danger: #e46876;
+  --backdrop: rgba(31, 35, 40, 0.75);
+}
+
+/* Green: the same as blue, but green turning slightly towards turquoise */
+:root[data-theme="green"] {
+  color-scheme: dark;
+  --text: #b0d4c7;
+  --muted: #7ca998;
+  --line: #546d64;
+  --select-line: #546d64;
+  --selected-background: #27332f;
+  --background: #1f2825;
+  --danger: #e46876;
+  --backdrop: rgba(31, 40, 37, 0.75);
 }
 
 * {
@@ -63,6 +129,65 @@ h1 {
   display: flex;
   gap: 1.75rem;
   justify-content: flex-end;
+}
+
+/*
+ * theme: a menu with dark and light, which looks like the more menu and the
+ * bibtex, apa, notes and tags buttons: a word and a thin corner
+ */
+.theme-menu {
+  position: relative;
+}
+
+.theme-menu summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.theme-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+.theme-menu summary::after {
+  content: "";
+  width: 0.38em;
+  height: 0.38em;
+  border-right: 1px solid var(--text);
+  border-bottom: 1px solid var(--text);
+  transform: translateY(-0.2em) rotate(45deg);
+}
+
+.theme-menu[open] summary::after {
+  transform: translateY(0.1em) rotate(-135deg);
+}
+
+.theme-menu summary:hover,
+.theme-menu[open] summary {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.theme-menu summary:focus-visible {
+  outline: 1px solid var(--text);
+  outline-offset: 3px;
+}
+
+.theme-menu-list {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: -1rem;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--text);
+  background: var(--background);
+  white-space: nowrap;
 }
 
 .brand {
@@ -910,7 +1035,7 @@ input[type="text"].tag-input {
 }
 
 .dialog::backdrop {
-  background: rgba(255, 255, 255, 0.75);
+  background: var(--backdrop);
 }
 
 .dialog p {
@@ -945,6 +1070,30 @@ input[type="text"].tag-input {
   --line: #b8b8b8;
 }
 
+:root[data-theme="dark"] .add-reference {
+  --line: #6b655e;
+}
+
+/* in the purple, blue and green themes the texts of the top bar (and its theme menu) are bone white */
+:root[data-theme="purple"] .top-bar,
+:root[data-theme="blue"] .top-bar,
+:root[data-theme="green"] .top-bar {
+  --text: #ede8df;
+  color: var(--text);
+}
+
+:root[data-theme="green"] .add-reference {
+  --line: #546d64;
+}
+
+:root[data-theme="blue"] .add-reference {
+  --line: #54606d;
+}
+
+:root[data-theme="purple"] .add-reference {
+  --line: #54546d;
+}
+
 .narrow .form + p {
   margin-top: 1rem;
 }
@@ -952,6 +1101,24 @@ input[type="text"].tag-input {
 @media (max-width: 700px) {
   :root {
     --edge: 1.25rem;
+  }
+
+  /* the name on its own row on top, and the links below it on both sides */
+  .top-bar {
+    grid-template-columns: auto auto;
+    row-gap: 1rem;
+  }
+
+  .nav-center {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    text-align: center;
+  }
+
+  .nav-left,
+  .nav-right {
+    grid-row: 2;
+    gap: 1rem;
   }
 
   .advanced-fields,

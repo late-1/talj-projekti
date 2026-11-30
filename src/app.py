@@ -57,7 +57,26 @@ def start_session(user):
 
 @app.context_processor
 def template_constants():
-    return {"limits": util, "reference_types": reference_types}
+    return {
+        "limits": util, "reference_types": reference_types,
+        "theme": util.theme_of(request.cookies.get("theme")),
+    }
+
+
+THEME_COOKIE_AGE = 365 * 24 * 60 * 60
+
+
+@app.route("/theme/<theme>")
+def set_theme(theme):
+    """
+    The dark and light buttons of the top bar: the choice is stored in a
+    cookie, and the user returns to the page (next) where the button was pressed
+    """
+    if theme not in util.THEMES:
+        abort(404)
+    response = redirect(util.local_url(request.args.get("next")))
+    response.set_cookie("theme", theme, max_age=THEME_COOKIE_AGE, httponly=True, samesite="Lax")
+    return response
 
 
 @app.route("/")

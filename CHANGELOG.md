@@ -1,5 +1,24 @@
 # Muutosloki
 
+## 1.6.0
+
+### Ominaisuudet
+
+- Väriteemat `dark`, `light`, `purple`, `blue` ja `green`: teema valitaan
+  yläpalkin `theme`-valikosta `log out` -painikkeen vasemmalta puolelta.
+  Oletuksena on `light`, ja valinta säilyy selaimessa (eväste)
+- Teeman vaihto palaa samalle sivulle samaan hakuun
+
+### Muutokset
+
+- Yläpalkin painike `view / search` on nyt `view`
+- Tietokannan rakenne ei muutu, joten klusterilla ei tarvita toimenpiteitä
+
+### Laadunvarmistus
+
+- Yksikkö- ja Robot Framework -testit teemoille ja theme-valikolle sekä lisää
+  muokkausnäkymän testejä
+
 ## 1.5.0
 
 ### Ominaisuudet

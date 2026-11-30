@@ -43,7 +43,7 @@ Add Article
     Get Text  .flash  *=  Reference added
 
 Open List
-    Click  .nav-left >> text=view / search
+    Click  .nav-left >> text=view
     Get Url  ==  ${HOME_URL}/references
 
 *** Test Cases ***
@@ -76,7 +76,7 @@ Clicking a box opens the BibTeX page
     Get Text  id=bibtex  *=  @article{martin2008,
     Get Text  id=bibtex  *=  title${SPACE*3}= {Clean Code}
     Get Text  id=bibtex  *=  pages${SPACE*3}= {12--34}
-    Get Text  .nav-left a.active  ==  view / search
+    Get Text  .nav-left a.active  ==  view
 
 Copy button copies the BibTeX to the clipboard
     Add Article

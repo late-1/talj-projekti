@@ -114,6 +114,29 @@ def search_filters(params):
     return filters, errors
 
 
+# the colors of the pages, in the order of the theme menu
+THEMES = ["dark", "light", "purple", "blue", "green"]
+DEFAULT_THEME = "light"
+
+
+def theme_of(value):
+    """The colors of the pages: one of THEMES; anything else is light"""
+    return value if value in THEMES else DEFAULT_THEME
+
+
+def local_url(url):
+    """
+    An address of a page of this application to return to, such as
+    /references?query=x. Other addresses (another site, //site) give /.
+    """
+    url = url or ""
+    if url.endswith("?"):
+        url = url[:-1]
+    if not url.startswith("/") or url.startswith("//") or url.startswith("/\\"):
+        return "/"
+    return url
+
+
 def selected_ids(values):
     """
     The ids of the references selected on the list: whole positive numbers
