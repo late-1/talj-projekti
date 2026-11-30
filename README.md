@@ -158,6 +158,7 @@ ne komennolla `./test.sh` ennen pushia.
 
 ```
 run.sh, test.sh         skriptit sovelluksen ja testien ajamiseen
+LICENSE                 MIT-lisenssi
 .githooks/pre-commit    ennen committia ajettavat tarkistukset
 src/index.py            käynnistää palvelimen
 src/app.py              reitit
@@ -180,3 +181,7 @@ src/story_tests/        selaintestit (Robot Framework)
 [Pelisäännöt](https://github.com/late-1/talj-projekti/blob/main/pelisaannot.md)  
 [OKD](https://route-ohjelmistotuotanto-lahiopetus-2026-22.ext.okd-cs-test-0.k8s.cs.helsinki.fi/)  
 [Backlog](https://github.com/users/late-1/projects/2)
+
+## Lisenssi
+
+Projekti on julkaistu [MIT-lisenssillä](LICENSE).

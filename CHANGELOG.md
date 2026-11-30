@@ -1,5 +1,11 @@
 # Muutosloki
 
+## 1.6.1
+
+### Muutokset
+
+- Projekti on julkaistu MIT-lisenssillä (`LICENSE`)
+
 ## 1.6.0
 
 ### Ominaisuudet

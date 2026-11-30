@@ -37,6 +37,7 @@ pyproject.toml, uv.lock      riippuvuudet ja pylintin asetukset
 .github/workflows/docker.yaml  GitHub Actions: Docker-kuvan julkaisu
 .github/workflows/release.yaml  GitHub Actions: versiojulkaisu tagista
 CHANGELOG.md                 muutosloki versioittain (julkaisujen kuvaukset)
+LICENSE                      MIT-lisenssi
 Dockerfile, .dockerignore    sovelluksen Docker-kuva
 kustomization.yaml           OKD-julkaisun asetukset (projekti, kuva, osoite)
 manifests/                   OKD-resurssit (ks. luku 11)
