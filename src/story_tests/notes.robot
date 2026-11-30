@@ -1,4 +1,20 @@
 *** Settings ***
+Documentation  US#47 Notes: the user can write own notes on a reference.
+...  Acceptance criteria:
+...  1. The add and edit forms have an optional, big text field for notes with every type.
+...  2. Notes are saved with the reference keeping their line breaks, and they can be edited and removed.
+...  3. Notes are not in the BibTeX, in the .bib file or in the citation.
+...  4. Notes can be edited in the notes box of the reference page: save saves the changes, and undo brings back the saved text or empties the box. A change that is not saved is lost when leaving the page.
+...  5. After saving, the message Notes saved is shown for a moment without moving the rest of the page.
+...  6. Existing references are kept when the database structure is updated (unit tests: db_helper_test.py).
+...
+...  US#50 Reference page: the user sees the details of the reference first and opens the BibTeX, the citation or the notes when needed.
+...  Acceptance criteria:
+...  1. The topmost box of the reference page has the type, the key and every filled field of the reference (also references.robot).
+...  2. Below it are the buttons bibtex, apa and notes, which look like the more menu of the types.
+...  3. Each button opens its own box below it: the BibTeX, the citation or the notes. At most one box is open, and all are closed at first. The button of the open box closes it.
+...  4. copy bibtex copies the BibTeX even when the BibTeX box is closed.
+...  5. The page works on a narrow screen too. Without JavaScript every box is shown.
 Resource  resource.robot
 Suite Setup      Open Browser With Clipboard
 Suite Teardown   Close Browser
@@ -148,6 +164,20 @@ Copy bibtex works while the BibTeX is closed
     ${clipboard}=  Evaluate JavaScript  ${None}  () => navigator.clipboard.readText()
     Should Start With  ${clipboard}  @article{martin2008,
     Should Not Contain  ${clipboard}  chapters
+
+Every box is shown without JavaScript
+    Add Article With Notes
+    ${original}=  Switch Context  CURRENT
+    New Context  javaScriptEnabled=False
+    New Page  about:blank
+    Submit Login  maija  ${PASSWORD}
+    Open The Reference
+    FOR  ${box}  IN  bibtex  citation  notes-text  tags-box
+        Get Element States  id=${box}  contains  visible
+    END
+    Get Element States  id=show-bibtex  contains  hidden
+    Get Text  id=notes-text  ==  ${NOTES}
+    [Teardown]  Run Keywords  Close Context  AND  Switch Context  ${original}
 
 Notes are edited with the reference
     Add Article With Notes

@@ -848,6 +848,12 @@ Fixture `actions` tarjoaa apumetodit `register`, `login`, `logout`, `session` ja
 
 ### Robot Framework (`src/story_tests/`)
 
+Storyjen hyväksymisehdot on kirjattu Robot-tiedostoihin, ei backlogiin: kunkin
+tiedoston alussa (`Documentation`) ovat sen storyt numeroineen (esim. `US#42`) ja
+niiden hyväksymisehdot. Ehdot, joita ei voi testata selaimella (esim. datan
+säilyminen tietokannan päivityksessä), on merkitty yksikkötestien tiedostoilla.
+Backlogin storyistä on linkki hyväksymistestien tiedostoihin.
+
 `login.robot` testaa samat käyttäjätarinat oikealla selaimella (Chromium):
 ohjaus kirjautumissivulle, rekisteröinti ja sen virhetilanteet, kirjautuminen,
 uloskirjautuminen sekä yläpalkin linkit ja alleviivaus. Yhteiset avainsanat ovat
@@ -879,7 +885,7 @@ ehtojen yhdistäminen, osion pysyminen auki haun jälkeen, virheellinen vuosi,
 `edit_reference.robot` testaa muokkauksen ja poiston selaimessa: lomakkeen
 avautuminen nykyisillä arvoilla ilman kenttälaatikkoa ja sen alla olevia
 painikkeita, painikkeet lomakkeen yläpuolella, save (lomake pysyy auki ja
-`saved` näkyy `cancel`-painikkeen oikealla puolella) ja cancel, tyypin ja avaimen vaihto, virheellinen arvo,
+`saved` näkyy `cancel`-painikkeen oikealla puolella) ja cancel, `copy bibtex` kopioi viimeksi tallennetun BibTeXin, tyypin ja avaimen vaihto, virheellinen arvo,
 muutoksen näkyminen BibTeXissä, tiedoissa ja listassa, paluu hakuun
 sekä poisto varmistuksineen (hyväksytty ja peruttu).
 
@@ -910,7 +916,8 @@ vieressä samalla rivillä, valikon tyypit, sama ulkoasu kuin muissa
 valinnoissa ja ohut kulma, valitun tyypin nimi alleviivattuna sanan `more`
 tilalla ja tyypin kentät, paluu päätyyppiin, sulkeminen Escillä ja
 ulkopuolelle klikkaamalla, uuden tyypin viitteen lisäys, listaus ja BibTeX,
-`misc` ilman kirjoittajaa ja vuotta, muokkauslomake sekä advanced-haun
+`misc` ilman kirjoittajaa ja vuotta, avain toimittajasta ilman kirjoittajaa,
+muokkauslomake sekä advanced-haun
 tyyppisuodatin.
 
 `notes.robot` testaa muistiinpanot ja bibtex-sivun painikkeet selaimessa:
@@ -923,10 +930,11 @@ BibTeXissä eivätkä lähdeviitteessä, `copy bibtex` BibTeX-laatikon ollessa k
 muistiinpanojen muokkaus lomakkeella sekä kirjoittaminen ja tallennus suoraan
 laatikossa (`save`, laatikko auki tallennuksen jälkeen, `undo` palauttaa
 tallennetun tai tyhjentää, tallentamaton muutos häviää, `save` `bibtex`-painikkeen
-ja `undo` `apa`-painikkeen kohdalla, leveys kapealla näytöllä).
+ja `undo` `apa`-painikkeen kohdalla, leveys kapealla näytöllä) sekä kaikki
+laatikot näkyvissä ilman JavaScriptiä (selainkonteksti `javaScriptEnabled=False`).
 
 `tags.robot` testaa tagit selaimessa: tagien kirjoitus lisäyslomakkeella
-pienillä kirjaimilla yksi kerrallaan `+`:lla (Enter sulkee kentän), `+` ei käy tagiksi, tagin poisto
+pienillä kirjaimilla yksi kerrallaan `+`:lla (Enter sulkee kentän), `+` ja pilkku eivät käy tagiksi, tagin poisto
 lomakkeessa, Esc ja `×` sulkevat kentän (myös tags-laatikossa), tagilaatikon koko, listauksen tagirivi
 oikeassa reunassa valintaruudun vieressä alimman tekstirivin kohdalla yleisin
 ensin (myös kapealla näytöllä), `...` kun

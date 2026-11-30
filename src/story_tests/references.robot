@@ -1,4 +1,6 @@
 *** Settings ***
+Documentation  US#1, US#2 and US#19: the references are listed and each opens its own page with the BibTeX and the citation.
+...  US#50: the details are in the topmost box of the reference page; the other criteria of US#50 are in notes.robot.
 Resource  resource.robot
 Suite Setup      Open Browser With Clipboard
 Suite Teardown   Close Browser

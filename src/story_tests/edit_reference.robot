@@ -1,10 +1,26 @@
 *** Settings ***
+Documentation  US#18 and US#30: a reference can be edited and deleted.
+...
+...  US#63 Editing a reference: the user can save the changes and go on editing in the same view.
+...  Acceptance criteria:
+...  1. Below the row of buttons, the edit view has only the edit form. The details of the reference and the bibtex, apa, notes and tags buttons with their boxes are not shown while editing.
+...  2. save saves the changes and keeps the edit view open.
+...  3. After saving, saved is shown on the right side of cancel. It is shown only once and not after a failed save.
+...  4. cancel closes the form without saving anything.
+...  5. copy bibtex copies the BibTeX that was saved last while editing.
 Resource  resource.robot
-Suite Setup      Open And Configure Browser
+Suite Setup      Open Browser With Clipboard
 Suite Teardown   Close Browser
 Test Setup       Reset Application And Open Reference
 
 *** Keywords ***
+Open Browser With Clipboard
+    Open And Configure Browser
+    # copy bibtex needs a permission to use the clipboard
+    @{permissions}=  Create List  clipboard-read  clipboard-write
+    New Context  permissions=${permissions}
+    New Page  about:blank
+
 Add Article
     [Arguments]  ${title}=Clean Code  ${author}=Martin, Robert  ${year}=2008
     Go To  ${HOME_URL}/add
@@ -96,6 +112,19 @@ Save keeps the form open and shows saved next to cancel
     Get Text  id=data-title  ==  Cleaner Code
     Get Text  id=data-year  ==  2009
     Get Element Count  id=data-pages  ==  0
+
+Copy bibtex copies the BibTeX that was saved last
+    Click  id=edit
+    Fill Text  id=title  Cleaner Code
+    Click  id=save
+    Get Text  id=saved  ==  saved
+    Fill Text  id=title  Not Saved Yet
+    Click  id=copy
+    Get Text  id=copy  ==  copied
+    ${clipboard}=  Evaluate JavaScript  ${None}  () => navigator.clipboard.readText()
+    Should Start With  ${clipboard}  @article{martin2008,
+    Should Contain  ${clipboard}  title${SPACE*3}= {Cleaner Code}
+    Should Not Contain  ${clipboard}  Not Saved Yet
 
 Cancel closes the form without changes
     Click  id=edit

@@ -1,4 +1,12 @@
 *** Settings ***
+Documentation  US#42 Reference types: the user can add references with every standard BibTeX type.
+...  Acceptance criteria:
+...  1. The add form has the types article, book and inproceedings, and the more menu has booklet, conference, inbook, incollection, manual, mastersthesis, misc, phdthesis, proceedings, techreport and unpublished.
+...  2. Every type has the required and optional fields of BibTeX. The form shows only the fields of the chosen type and requires the required ones.
+...  3. The more menu looks like the other type choices and has a symbol that tells it is a menu. The chosen type is shown underlined in place of the word more.
+...  4. Without an author, the key is made of the editor or the first word of the title. A missing year is shown as (n.d.) in the list.
+...  5. References of the new types are shown in the list, as BibTeX and as a citation. They can be edited and searched, also with the type filter of the advanced search.
+...  6. Existing references are kept when the database structure is updated (unit tests: db_helper_test.py).
 Resource  resource.robot
 Library   Collections
 Suite Setup      Open And Configure Browser
@@ -116,6 +124,16 @@ Misc needs no fields
     Get Text  .flash  *=  Reference added with the key some
     Go To  ${HOME_URL}/references
     Get Text  .reference-card >> nth=0 >> .reference-authors  ==  (n.d.)
+
+Key comes from the editor when there is no author
+    Go To  ${HOME_URL}/add
+    Open More Menu
+    Click  label[for="type-proceedings"]
+    Fill Text  id=editor  Knuth, Donald
+    Fill Text  id=title  Proceedings of Testing
+    Fill Text  id=year  1990
+    Click  input[type="submit"]
+    Get Text  .flash  *=  Reference added with the key knuth1990
 
 Edit form shows the type of the menu
     Add Techreport

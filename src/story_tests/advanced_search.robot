@@ -1,4 +1,10 @@
 *** Settings ***
+Documentation  US#29 Advanced search: the user can search by author, title, venue or key to find references more precisely than with the simple search.
+...  Acceptance criteria:
+...  1. Search words can be given in one or more fields, and only the references that match are shown.
+...  2. With many words, every word must be found in that field.
+...  3. The fields can be combined with the simple search.
+...  4. The results have only the user's own references (unit tests: advanced_search_test.py).
 Resource  resource.robot
 Suite Setup      Open And Configure Browser
 Suite Teardown   Close Browser

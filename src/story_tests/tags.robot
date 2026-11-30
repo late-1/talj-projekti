@@ -1,4 +1,12 @@
 *** Settings ***
+Documentation  US#54 Tags: the user can add tags to references and list the references by a tag.
+...  Acceptance criteria:
+...  1. Tags are added on the add and edit pages and in the tags box of the reference page with the + button.
+...  2. Tags are saved in lower case. + and a comma are not accepted in a tag.
+...  3. In the list, the tags of a reference are on the right next to the checkbox on the lowest line of the details, the most common first. If they do not all fit, ... is shown.
+...  4. Clicking a tag lists every reference that has the tag.
+...  5. On the reference page, the tags button opens a box with every tag of the reference.
+...  6. A tag can be removed from a reference. A tag is gone when no reference has it anymore.
 Resource  resource.robot
 Library   Collections
 Suite Setup      Open And Configure Browser
@@ -88,6 +96,15 @@ Plus is not accepted as a tag
     Get Element Count  id=tag-editor >> .tag-name-box  ==  0
     ${message}=  Get Property  id=new-form-tag  validationMessage
     Should Be Equal  ${message}  "+" cannot be used as a tag
+
+Comma is not accepted in a tag
+    Go To  ${HOME_URL}/add
+    Click  id=add-form-tag
+    Type Text  id=new-form-tag  clean,code
+    Keyboard Key  press  Enter
+    Get Element Count  id=tag-editor >> .tag-name-box  ==  0
+    ${message}=  Get Property  id=new-form-tag  validationMessage
+    Should Be Equal  ${message}  Tag cannot contain a comma
 
 A tag is taken away in the form with its button
     Go To  ${HOME_URL}/add

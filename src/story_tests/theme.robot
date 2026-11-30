@@ -1,4 +1,12 @@
 *** Settings ***
+Documentation  US#59 Themes: the user can choose a color theme for the application.
+...  Acceptance criteria:
+...  1. On the left side of log out in the top bar there is a theme menu that looks like the more, bibtex and tags buttons.
+...  2. The menu has the themes dark, light, purple, blue and green, and the chosen theme is underlined.
+...  3. The choice stays from page to page and on the next visit. The default is light.
+...  4. After choosing a theme the user returns to the same page, and for example the search is kept.
+...  5. In the dark themes the background of the selected reference is a little lighter than the rest of the background.
+...  6. Pages have the right colors as soon as they load and do not flash white (unit tests: theme_test.py check that the theme is set on the page by the server).
 Resource  resource.robot
 Library   Collections
 Suite Setup      Open And Configure Browser

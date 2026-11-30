@@ -1,4 +1,13 @@
 *** Settings ***
+Documentation  US#10 Simple search: the user can search the references with one search field.
+...  Acceptance criteria:
+...  1. The list has a search field and a search button when the user has references.
+...  2. The search looks for the text in every field of the user's own references.
+...  3. With many words, every word must be found in the reference, in any fields and in any order. Letter case does not matter, and a part of a word is enough.
+...  4. An empty search shows all own references. Without results the user is told that nothing was found.
+...  5. The user sees the number of results and own references and can remove the search with show all.
+...  6. The address of the search can be saved, and the details of a reference return to the same results.
+...  7. References of other users are not in the results (unit tests: search_test.py).
 Resource  resource.robot
 Suite Setup      Open And Configure Browser
 Suite Teardown   Close Browser
