@@ -60,8 +60,17 @@ Texts Of
 
 Visible Tags On The List
     [Arguments]  ${index}
-    ${texts}=  Texts Of  .reference-item >> nth=${index} >> .reference-tags .tag:visible
+    # the texts are read at once, so that tag_overflow.js cannot hide a tag in between
+    ${texts}=  Evaluate JavaScript  .reference-item >> nth=${index}
+    ...  (item) => Array.from(item.querySelectorAll(".reference-tags .tag"))
+    ...  .filter((tag) => tag.getClientRects().length > 0).map((tag) => tag.innerText.trim())
     RETURN  ${texts}
+
+Wait For The Tags To Fit
+    # tag_overflow.js fits the tags again on the resize event, which the browser
+    # handles before the next frame; after two frames the tags are in place
+    Evaluate JavaScript  ${None}
+    ...  () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
 
 Tags In The Box Should Be
     [Arguments]  @{expected}
@@ -215,6 +224,7 @@ Tags that do not fit are replaced by three dots
     Should Be True  ${dots}[x] + ${dots}[width] < ${checkbox}[x]
     # a narrower screen shows fewer tags
     Set Viewport Size  360  740
+    Wait For The Tags To Fit
     ${narrow}=  Visible Tags On The List  0
     ${narrow_count}=  Get Length  ${narrow}
     Should Be True  0 < ${narrow_count} < ${count}
