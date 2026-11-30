@@ -1,5 +1,15 @@
 # Muutosloki
 
+## Unreleased
+
+### Laadunvarmistus
+
+- Storyjen hyväksymisehdot on kirjattu Robot-tiedostojen alkuun
+  (`Documentation`), ja backlogista linkitetään niihin
+- Uudet Robot-testit: avain toimittajasta, pilkku tagissa, laatikot ilman
+  JavaScriptiä ja `copy bibtex` muokkauksen aikana
+- Korjattu epävakaa tagitesti, joka joskus kaatui CI:ssä
+
 ## 1.6.1
 
 ### Muutokset
