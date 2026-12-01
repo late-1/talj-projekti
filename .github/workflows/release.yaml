@@ -75,7 +75,7 @@ jobs:
           ## Linkit ja lisätiedot
 
           - [Projektin README ja käyttöohjeet](https://github.com/${{ github.repository }}#readme)
-          - [Arkkitehtuurikuvaus](https://github.com/${{ github.repository }}/blob/${TAG}/docs/arkkitehtuurikuvaus/README.md)
+          - [Arkkitehtuurikuvaus](https://github.com/${{ github.repository }}/blob/${TAG}/docs/arkkitehtuurikuvaus.md)
           - [Muutosloki](https://github.com/${{ github.repository }}/blob/${TAG}/CHANGELOG.md)
           - [Pelisäännöt](https://github.com/${{ github.repository }}/blob/${TAG}/pelisaannot.md)
           - Docker-kuva: \`ghcr.io/${{ github.repository }}:${TAG}\`
