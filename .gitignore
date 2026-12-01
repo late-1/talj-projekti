@@ -19,3 +19,5 @@ browser/
 possu.sh
 .DS_Store
 private/
+coverage.xml
+coverage
