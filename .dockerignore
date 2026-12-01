@@ -8,3 +8,5 @@ instance/
 log.html
 output.xml
 report.html
+.coverage
+coverage.xml
