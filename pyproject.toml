@@ -60,3 +60,9 @@ disable = [
     "redefined-outer-name",
     "unused-argument",
 ]
+
+[tool.coverage.run]
+omit = [
+    "src/index.py",
+    "src/tests/*",
+]
