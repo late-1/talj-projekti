@@ -81,6 +81,8 @@ src/
   static/tag_overflow.js     listauksen tagirivi: mahtuvat tagit ja ...
   static/dialog.js           saman viitteen vahvistusikkunan avaus
   static/theme_menu.js       yläpalkin theme-valikon sulkeminen
+  static/all_tags.js         listauksen all tags -laatikon paikka, tagien suodatus
+                             ja sulkeminen
   static/select.js           listan valintaruudut: select all / unselect,
                              create .bib- ja delete-painikkeen tila, varmistus
   tests/                     pytest-testit
@@ -433,6 +435,19 @@ viime kädessä tietokannan rajoitteella.
   laatikossa on vain `+`.
 * Listauksessa tagit ovat yhdessä rivissä (ks. Listaus), eikä niitä voi siellä
   lisätä tai poistaa.
+* Listauksen `all tags` -painike näyttää käyttäjän kaikki tagit
+  (`tag_repository.get_tags`) samassa järjestyksessä ja samanlaisina linkkeinä
+  kuin viitteiden tagit, laatikossa, joka on kuin bibtex-sivun tags-laatikko
+  ilman `+`:aa. Painike näkyy vain, kun käyttäjällä on tageja.
+* Laatikon ylimpänä on kenttä `filter tags`, joka suodattaa tagit
+  kirjoitettaessa: tagi näkyy, jos sen nimessä on kirjoitettu teksti
+  (kirjainkoolla ei ole väliä), ja järjestys säilyy. Jos mikään ei vastaa,
+  laatikossa lukee `no matching tags`. Kentän oikeassa reunassa on `×`, kun
+  kentässä on tekstiä; se tyhjentää kentän ja näyttää kaikki tagit. Kenttä
+  saa kohdistuksen, kun laatikko avataan. Suodatus tehdään selaimessa
+  (`all_tags.js`), joten kenttä on piilossa ilman JavaScriptiä. Kentällä ei ole
+  `name`-attribuuttia, joten se ei lähde hakulomakkeen mukana, ja Enter
+  kentässä ei lähetä hakua.
 * `util.validate_tag`: tagi muutetaan pieniksi kirjaimiksi, välilyönnit
   alusta ja lopusta poistetaan ja sisällä yhdistetään yhdeksi; enintään 30
   merkkiä. Pilkku ei käy (se erottaa tagit lomakkeessa), eikä `+` (se on
@@ -479,6 +494,21 @@ viime kädessä tietokannan rajoitteella.
   booktitle, school, institution, organization, howpublished ja publisher) sekä
   oikeassa reunassa himmeämmällä tyyppi ja avain. Muut kentät (volume, pages,
   doi, …) näkyvät vain bibtex-sivulla.
+* Hakukentän alla vasemmassa reunassa on `all tags` (ks. Tagit): samanlainen
+  painike ohuella kulmalla kuin bibtex-sivun `tags`. Sen teksti on samalla
+  rivillä kuin `advanced`-painikkeen teksti (`align-self: baseline`), ja
+  vasen reuna on hakukentän ohjetekstin kohdalla. Painike on `<details>`, joten
+  se toimii ilman JavaScriptiä; laatikko aukeaa `advanced`-painikkeen
+  alapuolelle muun sisällön päälle (`position: absolute`) siirtämättä sitä.
+  `all_tags.js` päättää laatikon 1rem ennen `select all` -painikkeen vasenta
+  reunaa, joten se ei ole valittujen viitteiden painikkeiden päällä. Paikka
+  lasketaan sivun latautuessa, ennen avaamista ja ikkunan koon muuttuessa. Jos
+  tilaa jäisi alle 12rem (kapea näyttö), laatikko on koko lomakkeen levyinen
+  ja painikkeiden päällä. Silloin, jos laatikon alareuna osuisi sen alla olevan
+  painikkeen kohdalle niin, että painikkeen reuna näkyisi laatikon alta,
+  skripti kasvattaa laatikon painikkeen alareunaan asti (`min-height`).
+  Laatikko sulkeutuu painikkeesta ja Escillä, mutta ei ulkopuolelle
+  klikattaessa.
 * Viitteen tagit ovat yhdessä rivissä oikeassa reunassa valintaruudun
   vasemmalla puolella, samalla rivillä kuin laatikon alin teksti
   (julkaisupaikka, kapealla näytöllä tyyppi), yleisin ensin. Tagit eivät
@@ -836,7 +866,7 @@ Bibtex-sivun lähdeviitelaatikon viite on APA:n kaltaisessa muodossa:
 | `bib_file_test.py` | .bib-tiedosto valituista viitteistä: painike listalla, tiedoston sisältö ja järjestys, lataus (`Content-Disposition`), erikoismerkit, ei muutoksia, ei valintoja, vain omat viitteet, CSRF, kirjautuminen, repositorio |
 | `duplicate_test.py` | Saman viitteen tunnistus (sama tyyppi ja kentät, avaimesta riippumatta; yksi kenttä, tyyppi tai käyttäjä eri; muokattava viite ohitetaan), vahvistusikkuna lisäyksessä ja muokkauksessa, mitään ei tallenneta ennen vahvistusta, arvojen säilyminen, `confirm_duplicate`, ei ikkunaa tavallisesti |
 | `more_types_test.py` | Uusien tyyppien kentät ja pakolliset kentät, validointi, avain ilman kirjoittajaa tai vuotta, BibTeX ja lähdeluettelomuoto jokaiselle tyypille, listaus (toimittaja, n.d., julkaisupaikka), haku uusista kentistä ja tyypeistä, more-valikko lisäys- ja muokkauslomakkeessa sekä haussa |
-| `tags_test.py` | Tagin validointi (pienet kirjaimet, välilyönnit, pilkku, `+`, pituus, enimmäismäärä, toistot), tagit lisäys- ja muokkauslomakkeella, virheet ja arvojen säilyminen, ehdotukset, järjestys käytön mukaan, käyttämättömien tagien poisto (muokkaus, poisto, valittujen poisto, tagin poisto), käyttäjäkohtaisuus, listauksen tagit ilman `+`:aa, tagin listaus (pienet kirjaimet, erikoismerkit, haku tagin sisällä), ei haussa eikä BibTeXissä, tags-painike ja -laatikko, tagin lisäys ja poisto laatikosta (paluu hakuun, CSRF, kirjautuminen, toisen käyttäjän viite) |
+| `tags_test.py` | Tagin validointi (pienet kirjaimet, välilyönnit, pilkku, `+`, pituus, enimmäismäärä, toistot), tagit lisäys- ja muokkauslomakkeella, virheet ja arvojen säilyminen, ehdotukset, järjestys käytön mukaan, käyttämättömien tagien poisto (muokkaus, poisto, valittujen poisto, tagin poisto), käyttäjäkohtaisuus, listauksen tagit ilman `+`:aa, tagin listaus (pienet kirjaimet, erikoismerkit, haku tagin sisällä), ei haussa eikä BibTeXissä, `all tags` (paikka, järjestys, kaikki tagit myös haussa, vain omat, ei tageja ei painiketta, ei `+`:aa, suodatuskenttä, `×` ja `no matching tags`), tags-painike ja -laatikko, tagin lisäys ja poisto laatikosta (paluu hakuun, CSRF, kirjautuminen, toisen käyttäjän viite) |
 | `theme_test.py` | Teemat ja niiden järjestys, tuntematon teema on light, paluuosoitteen rajaus sovelluksen omiin sivuihin, oletuksena light, valinnan tallennus evästeeseen (HttpOnly, SameSite, vuosi) ja säilyminen, paluu samaan hakuun, ei ohjausta toiselle sivustolle, tuntematon teema 404, toimii ilman kirjautumista, theme-valikko yläpalkissa (paikka, teemat, paluuosoite, valittu merkitty), ei valikkoa kirjautumissivulla, jokaisen tumman teeman värit |
 | `delete_selected_test.py` | Valittujen viitteiden tunnisteiden siivous, listan delete- ja select all -painike, lomake ja valintaruudut, poisto (yksi, useita, kaikki), ilmoitukset, paluu hakuun, back-osoitteen rajaus, ei valintoja, tuntemattomat tunnisteet, CSRF, kirjautuminen, toisen käyttäjän viitteet, repositorio |
 
@@ -940,8 +970,15 @@ oikeassa reunassa valintaruudun vieressä alimman tekstirivin kohdalla yleisin
 ensin (myös kapealla näytöllä), `...` kun
 kaikki tagit eivät mahdu (myös kapealla näytöllä), ei `+`:aa listauksessa,
 tagin klikkaus, `tags`-painike `notes`-painikkeen vieressä, tags-laatikon tagit
-ja `+`, tagin lisäys ja poisto laatikossa, muokkauslomake sekä käyttämättömän
-tagin katoaminen viitteen poiston jälkeen.
+ja `+`, tagin lisäys ja poisto laatikossa, muokkauslomake, käyttämättömän
+tagin katoaminen viitteen poiston jälkeen sekä `all tags`: teksti samalla
+rivillä kuin `advanced` ja vasen reuna hakukentän ohjetekstin kohdalla (myös
+kapealla näytöllä), laatikko listan päällä sitä siirtämättä ja päättyen ennen
+`select all` -painiketta, kapealla näytöllä koko lomakkeen levyisenä niin,
+etteivät alla olevat painikkeet näy osittain laatikon alta, tagien järjestys,
+suodatus (kirjainkoosta riippumatta, `×` vain tekstin kanssa, tyhjennys, `no
+matching tags`, Enter ei hae), sulkeminen Escillä ja painikkeesta mutta ei
+ulkopuolelle klikkaamalla sekä tagin klikkaus.
 
 `theme.robot` testaa teemat selaimessa: `theme`-valikon paikka `log out`
 -painikkeen vasemmalla puolella ja ulkoasu (ohut kulma), teemat valikossa ja

@@ -473,6 +473,8 @@ input[type="submit"]:hover,
   grid-template-columns: minmax(0, 1fr) max-content;
   column-gap: 1rem;
   align-items: end;
+  /* the box of all tags is placed over the whole width of the form */
+  position: relative;
 }
 
 .search-form #query {
@@ -519,6 +521,95 @@ input[type="submit"]:hover,
 .advanced[open] summary {
   background: var(--text);
   color: var(--background);
+}
+
+/*
+ * all tags: below the search field on the left, its text on the line of the
+ * text of advanced and its left side where the example text of the search
+ * field starts. The box opens on top of what is below it.
+ */
+.search-form .advanced,
+.search-form .all-tags {
+  align-self: baseline;
+}
+
+.all-tags {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.all-tags summary {
+  list-style: none;
+  user-select: none;
+}
+
+.all-tags summary::-webkit-details-marker {
+  display: none;
+}
+
+.all-tags[open] summary {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.all-tags[open] summary::after {
+  transform: translateY(0.1em) rotate(-135deg);
+}
+
+/*
+ * below advanced, not on it; more specific than the margin of .reference-box.
+ * all_tags.js ends the box a little before select all when there is room for
+ * it; on a narrow screen the box is as wide as the form.
+ */
+.all-tags .all-tags-box {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin-top: 1rem;
+  background: var(--background);
+}
+
+/* the field that filters the tags is on its own row at the top, × on its right */
+.all-tags-box .tag-filter:not([hidden]) {
+  position: relative;
+  flex-basis: 100%;
+  margin: 0 0 0.25rem;
+}
+
+.all-tags-box .tag-filter input[type="text"] {
+  padding-right: 1.75rem;
+}
+
+.tag-filter-clear {
+  position: absolute;
+  top: 50%;
+  right: 0.25rem;
+  transform: translateY(-50%);
+  padding: 0 0.25rem;
+  border: none;
+  background: none;
+  font: inherit;
+  line-height: 1;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tag-filter-clear[hidden] {
+  display: none;
+}
+
+.tag-filter-clear:hover,
+.tag-filter-clear:focus-visible {
+  color: var(--text);
+  outline: none;
+}
+
+.all-tags-box .no-matching-tags {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
 }
 
 .advanced-fields {

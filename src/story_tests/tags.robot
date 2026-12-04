@@ -7,6 +7,15 @@ Documentation  US#54 Tags: the user can add tags to references and list the refe
 ...  4. Clicking a tag lists every reference that has the tag.
 ...  5. On the reference page, the tags button opens a box with every tag of the reference.
 ...  6. A tag can be removed from a reference. A tag is gone when no reference has it anymore.
+...
+...  US#83 All tags: the user sees every tag in the list and can list the references by them.
+...  Acceptance criteria:
+...  1. Below the search field on the left there is an all tags button, on the line of advanced.
+...  2. The button opens a box with every tag of the user in the same order as in the list, without +, on top of the list without moving it.
+...  3. The box ends a little before select all. On a narrow screen it is as wide as the search form.
+...  4. Clicking a tag in the box lists every reference that has the tag.
+...  5. The field at the top of the box filters the tags. × empties the field and shows every tag. If no tag matches, "no matching tags" is shown.
+...  6. The box closes with the button and Esc, but not with a click outside it.
 Resource  resource.robot
 Library   Collections
 Suite Setup      Open And Configure Browser
@@ -71,6 +80,72 @@ Wait For The Tags To Fit
     # handles before the next frame; after two frames the tags are in place
     Evaluate JavaScript  ${None}
     ...  () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+
+Text Line Of
+    [Arguments]  ${selector}
+    # the left side and the bottom of the text itself, not of the box around it
+    ${line}=  Evaluate JavaScript  ${selector}
+    ...  (element) => { const range = document.createRange();
+    ...  range.selectNodeContents(element.firstChild);
+    ...  const box = range.getBoundingClientRect(); return {left: box.left, bottom: box.bottom}; }
+    RETURN  ${line}
+
+All Tags Should Be On The Line Of Advanced
+    ${all}=  Text Line Of  id=all-tags >> summary
+    ${advanced}=  Text Line Of  id=advanced >> summary
+    Should Be True  abs(${all}[bottom] - ${advanced}[bottom]) < 0.5
+    # the left side is where the example text of the search field starts
+    ${example}=  Evaluate JavaScript  id=query
+    ...  (field) => { const style = getComputedStyle(field);
+    ...  return field.getBoundingClientRect().left + parseFloat(style.borderLeftWidth)
+    ...  + parseFloat(style.paddingLeft); }
+    Should Be True  abs(${all}[left] - ${example}) < 0.5
+
+Buttons Below All Tags Should Not Show Partly
+    # each button below the box is either covered by it or wholly below it
+    ${partly}=  Evaluate JavaScript  id=all-tags-box
+    ...  (box) => { const bottom = box.getBoundingClientRect().bottom;
+    ...  return Array.from(document.querySelectorAll(".search-form .button, .search-form #delete-selected"))
+    ...  .map((button) => button.getBoundingClientRect())
+    ...  .filter((rect) => rect.top < bottom && bottom < rect.bottom).length; }
+    Should Be Equal As Integers  ${partly}  0
+
+All Tags Box Should End Before Select All
+    # the right side a little (1rem) before select all, the left side on the left of the form
+    ${box}=  Get BoundingBox  id=all-tags-box
+    ${select}=  Get BoundingBox  id=select-all
+    ${form}=  Get BoundingBox  .search-form
+    ${gap}=  Evaluate  ${select}[x] - (${box}[x] + ${box}[width])
+    Should Be True  12 <= ${gap} <= 20
+    Should Be True  abs(${box}[x] - ${form}[x]) < 0.5
+
+All Tags Box Should Be As Wide As The Form
+    ${box}=  Get BoundingBox  id=all-tags-box
+    ${form}=  Get BoundingBox  .search-form
+    Should Be True  abs(${box}[x] - ${form}[x]) < 0.5
+    Should Be True  abs(${box}[width] - ${form}[width]) < 0.5
+
+Visible Tags In All Tags
+    ${texts}=  Evaluate JavaScript  id=all-tags-box
+    ...  (box) => Array.from(box.querySelectorAll(".tag"))
+    ...  .filter((tag) => tag.getClientRects().length > 0).map((tag) => tag.innerText.trim())
+    RETURN  ${texts}
+
+Visible Tags In All Tags Should Be
+    [Arguments]  @{expected}
+    ${texts}=  Visible Tags In All Tags
+    Lists Should Be Equal  ${texts}  ${expected}
+
+Open All Tags
+    Add References With Tags
+    Go To  ${HOME_URL}/references
+    Click  id=all-tags >> summary
+    Get Element States  id=all-tags-box  contains  visible
+
+Add References With Tags
+    Add Article With Tags  Clean Code  testing  agile  java
+    Add Article With Tags  Refactoring  testing  java
+    Add Article With Tags  Patterns  testing
 
 Tags In The Box Should Be
     [Arguments]  @{expected}
@@ -345,3 +420,136 @@ Tag that is not used anywhere is gone after the reference is deleted
     Go To  ${HOME_URL}/add
     Get Element Count  id=tag-suggestions >> option[value="java"]  ==  0
     Get Element Count  id=tag-suggestions >> option[value="testing"]  ==  1
+
+All tags is below the search field on the line of advanced
+    Add References With Tags
+    Go To  ${HOME_URL}/references
+    Get Text  id=all-tags >> summary  ==  all tags
+    All Tags Should Be On The Line Of Advanced
+    Get Element States  id=all-tags-box  contains  hidden
+    # the same button as tags on the page of a reference
+    ${border}=  Evaluate JavaScript  id=all-tags >> summary
+    ...  (summary) => getComputedStyle(summary, "::after").borderRightWidth
+    Should Be Equal  ${border}  1px
+
+All tags is on the line of advanced on a narrow screen
+    Add References With Tags
+    Set Viewport Size  360  740
+    Go To  ${HOME_URL}/references
+    All Tags Should Be On The Line Of Advanced
+    [Teardown]  Set Viewport Size  1280  720
+
+All tags opens a box over the list without moving it
+    Add References With Tags
+    Go To  ${HOME_URL}/references
+    ${before}=  Get BoundingBox  .reference-item >> nth=0
+    Click  id=all-tags >> summary
+    Get Element States  id=all-tags-box  contains  visible
+    Get Style  id=all-tags >> summary  text-decoration-line  ==  underline
+    ${texts}=  Texts Of  id=all-tags-box >> .tag
+    ${expected}=  Create List  testing  java  agile
+    Lists Should Be Equal  ${texts}  ${expected}
+    Get Element Count  id=all-tags-box >> .tag-add  ==  0
+    ${after}=  Get BoundingBox  .reference-item >> nth=0
+    Should Be Equal  ${before}  ${after}
+    # below advanced, ending a little before select all
+    ${box}=  Get BoundingBox  id=all-tags-box
+    ${advanced}=  Get BoundingBox  id=advanced >> summary
+    Should Be True  ${advanced}[y] + ${advanced}[height] < ${box}[y]
+    Wait Until Keyword Succeeds  2s  0.1s  All Tags Box Should End Before Select All
+    # the box is on top of what is below it
+    ${on_top}=  Evaluate JavaScript  id=all-tags-box
+    ...  (box) => { const rect = box.getBoundingClientRect();
+    ...  return box.contains(document.elementFromPoint(rect.right - 5, rect.bottom - 5)); }
+    Should Be True  ${on_top}
+
+Escape and the button close all tags but a click outside does not
+    Add References With Tags
+    Go To  ${HOME_URL}/references
+    Click  id=all-tags >> summary
+    Keyboard Key  press  Escape
+    Get Element States  id=all-tags-box  contains  hidden
+    Click  id=all-tags >> summary
+    Click  id=query
+    Get Element States  id=all-tags-box  contains  visible
+    Click  id=all-tags >> summary
+    Get Element States  id=all-tags-box  contains  hidden
+
+Clicking a tag in all tags lists the references that have it
+    Add References With Tags
+    Go To  ${HOME_URL}/references
+    Click  id=all-tags >> summary
+    Click  id=all-tags-box >> text=java
+    Get Url  ==  ${HOME_URL}/references?tag=java
+    ${titles}=  Texts Of  .reference-title
+    ${expected}=  Create List  Refactoring  Clean Code
+    Lists Should Be Equal  ${titles}  ${expected}
+    # the box still has every tag
+    Click  id=all-tags >> summary
+    ${texts}=  Texts Of  id=all-tags-box >> .tag
+    Length Should Be  ${texts}  3
+
+Buttons below all tags do not show partly under the box
+    Add References With Tags
+    Go To  ${HOME_URL}/references
+    Click  id=all-tags >> summary
+    # the box is fitted on the toggle event, which comes a moment after the click
+    Wait Until Keyword Succeeds  2s  0.1s  Buttons Below All Tags Should Not Show Partly
+    Set Viewport Size  360  740
+    # on a narrow screen the box is as wide as the form and select all is under it
+    Wait Until Keyword Succeeds  2s  0.1s  All Tags Box Should Be As Wide As The Form
+    Wait Until Keyword Succeeds  2s  0.1s  Buttons Below All Tags Should Not Show Partly
+    ${box}=  Get BoundingBox  id=all-tags-box
+    ${select}=  Get BoundingBox  id=select-all
+    Should Be True  ${select}[y] + ${select}[height] <= ${box}[y] + ${box}[height] + 0.5
+    [Teardown]  Set Viewport Size  1280  720
+
+The field of all tags filters the tags
+    Open All Tags
+    # the field is at the top, ready for writing, and has no × while it is empty
+    Get Element States  id=tag-filter  contains  visible  focused
+    Get Attribute  id=tag-filter  placeholder  ==  filter tags
+    Get Element States  id=clear-tag-filter  contains  hidden
+    ${field}=  Get BoundingBox  id=tag-filter
+    ${first}=  Get BoundingBox  id=all-tags-box >> .tag >> nth=0
+    Should Be True  ${field}[y] + ${field}[height] <= ${first}[y]
+    Keyboard Input  type  a
+    Visible Tags In All Tags Should Be  java  agile
+    Get Element States  id=clear-tag-filter  contains  visible
+    Keyboard Input  type  V
+    Visible Tags In All Tags Should Be  java
+    Get Element States  id=no-matching-tags  contains  hidden
+    # × is in the right side of the field
+    ${clear}=  Get BoundingBox  id=clear-tag-filter
+    Should Be True  ${field}[x] + ${field}[width] - 40 < ${clear}[x]
+    Should Be True  ${clear}[x] + ${clear}[width] <= ${field}[x] + ${field}[width]
+    Should Be True  ${field}[y] <= ${clear}[y]
+    Should Be True  ${clear}[y] + ${clear}[height] <= ${field}[y] + ${field}[height]
+
+Clearing the field of all tags shows every tag
+    Open All Tags
+    Fill Text  id=tag-filter  zz
+    Visible Tags In All Tags Should Be
+    Get Text  id=no-matching-tags  ==  no matching tags
+    Get Element States  id=no-matching-tags  contains  visible
+    Click  id=clear-tag-filter
+    Get Text  id=tag-filter  ==  ${EMPTY}
+    Get Element States  id=tag-filter  contains  focused
+    Visible Tags In All Tags Should Be  testing  java  agile
+    Get Element States  id=no-matching-tags  contains  hidden
+    Get Element States  id=clear-tag-filter  contains  hidden
+    # emptying the field by hand also shows every tag
+    Keyboard Input  type  te
+    Visible Tags In All Tags Should Be  testing
+    Keyboard Key  press  Backspace
+    Keyboard Key  press  Backspace
+    Visible Tags In All Tags Should Be  testing  java  agile
+    Get Element States  id=clear-tag-filter  contains  hidden
+
+Enter in the field of all tags does not search
+    Open All Tags
+    Keyboard Input  type  java
+    Keyboard Key  press  Enter
+    Get Url  ==  ${HOME_URL}/references
+    Get Element States  id=all-tags-box  contains  visible
+    Visible Tags In All Tags Should Be  java

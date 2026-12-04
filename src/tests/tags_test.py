@@ -306,6 +306,90 @@ def test_tags_are_not_in_the_bibtex(client, actions, three):
     assert "java" not in text_of(response)
 
 
+# all tags of the list
+
+def all_tags_of(page):
+    """The names in the box of the all tags button, or None without the button"""
+    if 'id="all-tags"' not in page:
+        return None
+    box = page[page.index('id="all-tags-box"'):]
+    box = box[:box.index("</div>")]
+    assert "tag-add" not in box
+    links = re.findall(r'<a href="/references\?tag=([^"]*)" class="tag">([^<]*)</a>', box)
+    assert all(href == name for href, name in links)
+    return [name for _, name in links]
+
+
+def test_list_has_all_tags_below_the_search_field(client, actions, three):
+    page = text_of(client.get("/references"))
+    # closed at first, after advanced and before the buttons of the selected references
+    assert '<details class="all-tags" id="all-tags">' in page
+    assert '<summary class="box-toggle">all tags</summary>' in page
+    assert page.index('id="advanced"') < page.index('id="all-tags"')
+    assert page.index('id="all-tags"') < page.index('class="selection-actions"')
+    assert '<div class="reference-box tags-box all-tags-box" id="all-tags-box">' in page
+    assert 'src="/static/all_tags.js"' in page
+
+
+def test_all_tags_are_in_the_order_of_the_list(client, actions, three):
+    assert all_tags_of(text_of(client.get("/references"))) == ["testing", "design", "java"]
+    add(actions, "zebra, alpha", title="Fourth")
+    assert all_tags_of(text_of(client.get("/references"))) == [
+        "testing", "design", "alpha", "java", "zebra"]
+
+
+@pytest.mark.parametrize("url", [
+    "/references?tag=java", "/references?query=second", "/references?query=nothing",
+])
+def test_all_tags_has_every_tag_also_when_searching(client, actions, three, url):
+    assert all_tags_of(text_of(client.get(url))) == ["testing", "design", "java"]
+
+
+def test_all_tags_follows_the_tags_of_the_references(client, actions, three):
+    reference_repository.delete_reference(user_id(actions), three["First"].id)
+    assert all_tags_of(text_of(client.get("/references"))) == ["testing", "design"]
+
+
+def test_all_tags_has_only_the_users_own_tags(client, actions, three):
+    actions.logout()
+    actions.register("matti")
+    add(actions, "mine")
+    assert all_tags_of(text_of(client.get("/references"))) == ["mine"]
+
+
+def test_list_without_tags_has_no_all_tags(client, actions, logged_in):
+    add(actions)
+    assert all_tags_of(text_of(client.get("/references"))) is None
+
+
+def test_all_tags_has_a_field_that_filters_the_tags(client, actions, three):
+    page = text_of(client.get("/references"))
+    box = page[page.index('id="all-tags-box"'):]
+    box = box[:box.index("</div>")]
+    # the field is hidden without JavaScript, at the top, before the tags
+    assert '<p class="tag-filter" hidden>' in box
+    assert box.index('id="tag-filter"') < box.index('class="tag"')
+    field = re.search(r'<input type="text" id="tag-filter"[^>]*>', box).group(0)
+    assert 'placeholder="filter tags"' in field
+    # not sent with the search
+    assert "name=" not in field
+    assert '<label for="tag-filter" class="hidden-label">' in box
+    # × is hidden while the field is empty
+    assert re.search(r'<button type="button" class="tag-filter-clear" id="clear-tag-filter"\s+'
+                     r'aria-label="clear the filter" hidden>×</button>', box)
+    assert '<p class="no-matching-tags" id="no-matching-tags" hidden>no matching tags</p>' in box
+    # the tags are still in the box in the same order
+    assert all_tags_of(page) == ["testing", "design", "java"]
+
+
+def test_all_tags_script_filters_and_closes_the_box_with_escape(client):
+    response = client.get("/static/all_tags.js")
+    assert response.status_code == 200
+    script = text_of(response)
+    assert "Escape" in script
+    assert "tag-filter" in script
+
+
 # the tags box of the BibTeX page
 
 def test_bibtex_page_has_the_tags_button_after_notes(client, actions, three):

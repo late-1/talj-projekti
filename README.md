@@ -44,7 +44,9 @@ Nykyiset ominaisuudet:
 * tagit viitteille: tagit lisätään lisäys- ja muokkauslomakkeella tai viitteen
   sivun tags-laatikossa (`+`), ja ne näkyvät listauksessa viitteen alareunassa
   yleisin ensin. Tagin klikkaus näyttää kaikki viitteet, joissa tagi on.
-  Tagi, joka ei ole enää missään viitteessä, poistuu itsestään
+  Listauksen `all tags` -painike näyttää käyttäjän kaikki tagit, ja sen
+  laatikon kentällä tagit voi suodattaa (`×` tyhjentää kentän). Tagi, joka
+  ei ole enää missään viitteessä, poistuu itsestään
 * viitteen sivulla ylimpänä kaikki täytetyt kentät, ja niiden alla painikkeet
   `bibtex`, `apa`, `notes` ja `tags`, joista kukin avaa oman laatikkonsa:
   BibTeX, lähdeluettelotyylinen viite, muistiinpanot tai tagit

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Ominaisuudet
+
+- Listauksen `all tags` -painike näyttää käyttäjän kaikki tagit hakukentän
+  alle aukeavassa laatikossa. Tagin klikkaus listaa viitteet, joissa tagi on,
+  ja laatikon kentällä tagit voi suodattaa (`×` tyhjentää kentän)
+
 ### Laadunvarmistus
 
 - Storyjen hyväksymisehdot on kirjattu Robot-tiedostojen alkuun

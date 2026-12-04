@@ -219,6 +219,7 @@ def list_references():
         search=search,
         searching=bool(search),
         tag=filters.get("tag"),
+        all_tags=tag_repository.get_tags(session["user_id"]),
         advanced_open=any(name in search for name in util.ADVANCED_SEARCH_PARAMS),
     )
 

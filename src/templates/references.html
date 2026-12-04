@@ -20,6 +20,32 @@
         <summary class="button">advanced</summary>
       </details>
 
+      {#
+        all tags: every tag of the user in the same order as on the list, each
+        listing its references when clicked. The box opens on top of the page
+        below the button without moving it, ending a little before select all,
+        and Esc closes it (all_tags.js). There is no + here: tags are added to
+        references. The field at the top filters the tags; it needs JavaScript,
+        so it is hidden until all_tags.js shows it. It has no name, so it is
+        not sent with the search.
+      #}
+      {% if all_tags %}
+      <details class="all-tags" id="all-tags">
+        <summary class="box-toggle">all tags</summary>
+        <div class="reference-box tags-box all-tags-box" id="all-tags-box">
+          <p class="tag-filter" hidden>
+            <label for="tag-filter" class="hidden-label">filter the tags</label>
+            <input type="text" id="tag-filter" placeholder="filter tags" autocomplete="off"
+                   maxlength="{{ limits.TAG_MAX_LENGTH }}" />
+            <button type="button" class="tag-filter-clear" id="clear-tag-filter"
+                    aria-label="clear the filter" hidden>×</button>
+          </p>
+          {% for name in all_tags %}{{ tag_link(name) }}{% endfor %}
+          <p class="no-matching-tags" id="no-matching-tags" hidden>no matching tags</p>
+        </div>
+      </details>
+      {% endif %}
+
       <div class="advanced-fields form" id="advanced-fields">
         <p>
           <label for="author">author</label>
@@ -112,6 +138,7 @@
   {% endif %}
 </div>
 <script src="/static/select.js"></script>
+<script src="/static/all_tags.js"></script>
 <script src="/static/tag_overflow.js"></script>
 <script src="/static/type_choice.js"></script>
 {% else %}
