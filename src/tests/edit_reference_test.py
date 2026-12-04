@@ -190,7 +190,7 @@ def test_failed_save_does_not_tell_saved(client, actions, reference):
 
 def test_edit_page_has_nothing_below_the_form(client, actions, reference):
     page = text_of(client.get(f"/references/{reference.id}/edit"))
-    # no fields box, and no bibtex, apa, notes or tags buttons or boxes
+    # no fields box, and no bibtex, cite, notes or tags buttons or boxes
     for name in ["details", "show-bibtex", "show-citation", "show-notes", "show-tags",
                  "citation", "notes-box", "tags-box"]:
         assert f'id="{name}"' not in page

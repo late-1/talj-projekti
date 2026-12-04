@@ -1,36 +1,19 @@
-"""Writing references as a citation for a list of references (APA-like style)"""
-import re
-
+"""APA (7th edition): a reference for a list of references"""
 from markupsafe import Markup, escape
 
-AUTHOR_SEPARATOR = re.compile(r"\s+and\s+")
-PAGE_RANGE = re.compile(r"(?<=\d)\s*-+\s*(?=\d)")
+from .common import doi_address, end_sentence, italic, page_range
+from .names import inverted_initials, join_list, natural_initials, parse_names
+
+# more authors than this: the first 19, an ellipsis and the last one
+MAX_AUTHORS = 20
 
 
 def join_authors(author):
-    """Martin, Robert and Fowler, Martin -> Martin, Robert & Fowler, Martin"""
-    names = [name for name in AUTHOR_SEPARATOR.split(author.strip()) if name]
-    if len(names) <= 2:
-        return " & ".join(names)
-    return ", ".join(names[:-1]) + ", & " + names[-1]
-
-
-def end_sentence(text):
-    """Adds a full stop, unless the text already ends with a punctuation mark"""
-    text = str(text).rstrip()
-    return text if text.endswith((".", "?", "!")) else text + "."
-
-
-def page_range(pages):
-    return PAGE_RANGE.sub("–", pages)
-
-
-def doi_address(doi):
-    return doi if doi.startswith(("http://", "https://")) else f"https://doi.org/{doi}"
-
-
-def italic(text):
-    return Markup("<i>{}</i>").format(text)
+    """Martin, Robert C. and Fowler, Martin -> Martin, R. C., & Fowler, M."""
+    names = [inverted_initials(name) for name in parse_names(author)]
+    if len(names) > MAX_AUTHORS:
+        return ", ".join(names[:MAX_AUTHORS - 1]) + ", . . . " + names[-1]
+    return join_list(names, ", & ", ", & ")
 
 
 def _title(fields, in_italics=False, details=""):
@@ -56,9 +39,15 @@ def _publisher(fields, name="publisher"):
 
 
 def _editors(editor):
-    """Martin, Robert -> Martin, Robert (Ed.); several -> (Eds.)"""
-    names = [name for name in AUTHOR_SEPARATOR.split(editor.strip()) if name]
-    return f"{join_authors(editor)} ({'Eds.' if len(names) > 1 else 'Ed.'})"
+    """Roe, Rick -> Roe, R. (Ed.); several -> (Eds.)"""
+    many = len(parse_names(editor)) > 1
+    return f"{join_authors(editor)} ({'Eds.' if many else 'Ed.'})"
+
+
+def _editors_in(editor):
+    """Roe, Rick and Poe, Pia -> R. Roe & P. Poe (Eds.), as in 'In R. Roe & P. Poe (Eds.), ...'"""
+    names = [natural_initials(name) for name in parse_names(editor)]
+    return f"{join_list(names, ' & ', ', & ')} ({'Eds.' if len(names) > 1 else 'Ed.'})"
 
 
 def _pages(fields):
@@ -88,7 +77,7 @@ def _in_book(fields, book):
     """'In Editor (Ed.), Book (pp. 1–2).' for a part of a book or proceedings"""
     source = Markup("In ")
     if fields.get("editor"):
-        source += escape(_editors(fields["editor"]) + ", ")
+        source += escape(_editors_in(fields["editor"]) + ", ")
     source += italic(book)
     if fields.get("pages"):
         source += escape(f" ({_pages(fields)})")
@@ -182,10 +171,10 @@ _FORMATS = {
 }
 
 
-def to_citation(reference):
+def to_apa(reference):
     """
-    Returns the reference as one citation, for example
-    Martin, Robert (2008). Clean Code. Journal of Software, 12(3), 12–34.
+    Returns the reference in APA style, for example
+    Martin, R. (2008). Clean Code. Journal of Software, 12(3), 12–34.
     The values are escaped, and the names of journals, books and proceedings
     are in italics, so the result can be put on the page as such.
 

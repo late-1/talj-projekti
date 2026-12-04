@@ -10,6 +10,9 @@
 - Tagien lisäys kerralla kaikkiin valittuihin viitteisiin: `add tags`
   -painike avaa valittujen viitteiden painikkeiden alle laatikon, johon tagit
   kirjoitetaan kuten lisäyssivulla, ja `save` lisää ne
+- Viitteen sivun `apa`-painikkeen tilalla on `cite`, joka näyttää viitteen
+  tyyleillä APA, Chicago, Harvard, IEEE ja MLA, kukin kopioitavissa
+  `copy`-painikkeella. APA-viitteessä etunimistä näytetään nimikirjaimet
 
 ### Laadunvarmistus
 

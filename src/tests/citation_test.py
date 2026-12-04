@@ -1,12 +1,12 @@
 import pytest
 from markupsafe import Markup
 
-from citation import end_sentence, join_authors, page_range, to_citation
+from citation import end_sentence, join_authors, page_range, to_apa
 from entities.reference import Reference
 
 
 def citation(entry_type, **fields):
-    return to_citation(Reference(1, 1, entry_type, "key2008", fields))
+    return to_apa(Reference(1, 1, entry_type, "key2008", fields))
 
 
 ARTICLE = {
@@ -29,12 +29,14 @@ INPROCEEDINGS = {
 # helpers
 
 @pytest.mark.parametrize("author, expected", [
-    ("Martin, Robert", "Martin, Robert"),
-    ("Martin, Robert and Fowler, Martin", "Martin, Robert & Fowler, Martin"),
-    ("A, B and C, D and E, F", "A, B, C, D, & E, F"),
-    ("  Martin, Robert   and\nFowler, Martin ", "Martin, Robert & Fowler, Martin"),
+    ("Martin, Robert", "Martin, R."),
+    ("Martin, Robert C. and Fowler, Martin", "Martin, R. C., & Fowler, M."),
+    ("A, B and C, D and E, F", "A, B., C, D., & E, F."),
+    ("  Martin, Robert   and\nFowler, Martin ", "Martin, R., & Fowler, M."),
     # "and" inside a name is not a separator
-    ("Anderson, Sandra", "Anderson, Sandra"),
+    ("Anderson, Sandra", "Anderson, S."),
+    ("Robert C. Martin", "Martin, R. C."),
+    ("{ACME Inc.}", "ACME Inc."),
 ])
 def test_join_authors(author, expected):
     assert join_authors(author) == expected
@@ -62,7 +64,7 @@ def test_page_range(pages, expected):
 
 def test_article_with_required_fields():
     assert citation("article", **ARTICLE) == (
-        "Martin, Robert (2008). Clean Code. <i>Journal of Software</i>."
+        "Martin, R. (2008). Clean Code. <i>Journal of Software</i>."
     )
 
 
@@ -70,14 +72,14 @@ def test_article_with_all_fields():
     assert citation(
         "article", **ARTICLE, volume="12", number="3", pages="12-34", doi="10.1000/182",
     ) == (
-        "Martin, Robert (2008). Clean Code. <i>Journal of Software</i>, <i>12</i>(3), 12–34. "
+        "Martin, R. (2008). Clean Code. <i>Journal of Software</i>, <i>12</i>(3), 12–34. "
         "https://doi.org/10.1000/182"
     )
 
 
 def test_book_with_required_fields():
     assert citation("book", **BOOK) == (
-        "Fowler, Martin (1999). <i>Refactoring</i>. Addison-Wesley."
+        "Fowler, M. (1999). <i>Refactoring</i>. Addison-Wesley."
     )
 
 
@@ -85,20 +87,20 @@ def test_book_with_all_fields():
     assert citation(
         "book", **BOOK, address="Boston", edition="2nd", isbn="978-0-201-48567-7",
     ) == (
-        "Fowler, Martin (1999). <i>Refactoring</i> (2nd ed.). Boston: Addison-Wesley. "
+        "Fowler, M. (1999). <i>Refactoring</i> (2nd ed.). Boston: Addison-Wesley. "
         "ISBN 978-0-201-48567-7."
     )
 
 
 def test_book_title_ending_with_question_mark_gets_no_full_stop():
     assert citation("book", **{**BOOK, "title": "Why Refactor?"}).startswith(
-        "Fowler, Martin (1999). <i>Why Refactor?</i> Addison-Wesley."
+        "Fowler, M. (1999). <i>Why Refactor?</i> Addison-Wesley."
     )
 
 
 def test_inproceedings_with_required_fields():
     assert citation("inproceedings", **INPROCEEDINGS) == (
-        "Vihavainen, Arto, Paksula, Matti, &amp; Luukkainen, Matti (2011). Extreme "
+        "Vihavainen, A., Paksula, M., &amp; Luukkainen, M. (2011). Extreme "
         "Apprenticeship Method in Teaching Programming for Beginners. "
         "In <i>SIGCSE &#39;11</i>."
     )
@@ -129,4 +131,5 @@ def test_citation_is_markup_and_values_are_escaped():
 def test_latex_is_left_as_it_is():
     author = "M{\\\"a}kel{\\\"a}, Matti"
     # striptags() returns the text as the browser shows it
-    assert citation("article", **{**ARTICLE, "author": author}).striptags().startswith(author)
+    assert citation("article", **{**ARTICLE, "author": author}).striptags().startswith(
+        "M{\\\"a}kel{\\\"a}, M. (2008)")

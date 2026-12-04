@@ -133,7 +133,7 @@ h1 {
 
 /*
  * theme: a menu with dark and light, which looks like the more menu and the
- * bibtex, apa, notes and tags buttons: a word and a thin corner
+ * bibtex, cite, notes and tags buttons: a word and a thin corner
  */
 .theme-menu {
   position: relative;
@@ -940,11 +940,11 @@ input[type="submit"]:hover,
   margin: 0;
 }
 
-/* bibtex, apa, notes and tags: buttons that look like the "more" menu, each opens its box */
+/* bibtex, cite, notes and tags: buttons that look like the "more" menu, each opens its box */
 
 /*
  * The buttons, the boxes and the save and undo buttons of the notes share one
- * grid, so that save is below bibtex and undo below apa. The button row and
+ * grid, so that save is below bibtex and undo below cite. The button row and
  * the notes form take part in the grid as if their children were its items.
  */
 .reference-panels {
@@ -960,6 +960,49 @@ input[type="submit"]:hover,
 .reference-panels .toggled-box,
 .reference-panels .notes {
   grid-column: 1 / -1;
+}
+
+/*
+ * cite: the styles one below the other, separated by a thin line from side to
+ * side of the box. The name of a style is small and grey with a wide space
+ * above it and a narrow one below it, so that it is clearly the name of the
+ * citation below it. copy is at the right side, on the line of the name.
+ */
+.citations {
+  margin: 0;
+}
+
+.citations dt {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  /* the line reaches the sides of the box over its padding */
+  margin: 1.25rem -1.25rem 0;
+  padding: 1.25rem 1.25rem 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.citations dt:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+
+.citations dd {
+  margin: 0.3rem 0 0;
+}
+
+.citations .copy-citation {
+  font-size: inherit;
+  color: var(--muted);
+}
+
+.citations .copy-citation:hover,
+.citations .copy-citation:focus-visible {
+  color: var(--text);
 }
 
 .notes-form:not([hidden]) {

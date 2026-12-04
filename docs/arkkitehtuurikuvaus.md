@@ -53,7 +53,9 @@ src/
                              UserInputError
   reference_types.py         viitetyypit ja niiden kentät (yksi totuuden lähde)
   bibtex.py                  viitteen muotoilu BibTeX-muotoon
-  citation.py                viitteen muotoilu lähdeluettelon muotoon
+  citation/                  viitteen muotoilu lähdeluettelon muotoon:
+                             common.py ja names.py (yhteiset osat ja nimet),
+                             apa.py, chicago.py, harvard.py, ieee.py ja mla.py
   entities/
     user.py                  User-luokka
     reference.py             Reference-luokka
@@ -76,7 +78,7 @@ src/
   static/reference_form.js   lomakkeen kenttien vaihto viitetyypin mukaan
   static/type_choice.js      more-valikon sulkeminen ja valitun tyypin nimi
   static/copy.js             copy-painike (leikepöytä)
-  static/reference_boxes.js  bibtex-, apa-, notes- ja tags-painikkeet bibtex-sivulla
+  static/reference_boxes.js  bibtex-, cite-, notes- ja tags-painikkeet bibtex-sivulla
   static/tag_editor.js       tagien lisäys +-painikkeella (lomakkeet ja tags-laatikko)
   static/tag_overflow.js     listauksen tagirivi: mahtuvat tagit ja ...
   static/dialog.js           saman viitteen vahvistusikkunan avaus
@@ -605,7 +607,7 @@ viime kädessä tietokannan rajoitteella.
 
 * Sivu on yksi 46 rem:n levyinen keskitetty palsta, jossa ovat ylhäältä alas
   painikerivi, muokkauslomake (vain muokatessa), kenttälaatikko ja sen alla
-  painikkeet `bibtex`, `apa`, `notes` ja `tags`. Painikerivillä `back` on
+  painikkeet `bibtex`, `cite`, `notes` ja `tags`. Painikerivillä `back` on
   vasemmassa reunassa ja `copy bibtex`, `edit` ja `delete` oikeassa reunassa.
   Painikkeet pysyvät laatikoiden reunojen sisäpuolella myös kapealla näytöllä
   (flexbox, rivitys tarvittaessa).
@@ -613,21 +615,32 @@ viime kädessä tietokannan rajoitteella.
   kenttä samassa järjestyksessä kuin lomakkeessa. Kenttien nimet ovat lomakkeen
   nimiä ilman sulkeissa olevaa selitystä (`reference_types.SHORT_LABELS`), esim.
   `book title`. Kapealla näytöllä nimi on arvon yläpuolella.
-* Kenttälaatikon alla vasemmalta oikealle `bibtex`, `apa`, `notes` ja `tags`
+* Kenttälaatikon alla vasemmalta oikealle `bibtex`, `cite`, `notes` ja `tags`
   (`.box-toggle`). Ne näyttävät samalta kuin tyypin `more`-valikko: teksti ja
   ohuella viivalla piirretty kulma, joka kääntyy ylöspäin laatikon ollessa auki;
   avoimen laatikon painike on alleviivattu. Kukin avaa painikkeiden alle oman
-  laatikkonsa: BibTeX (`#bibtex`, `<pre>`), lähdeluettelotyylinen viite
-  (`#citation`, `citation.to_citation`, ks. alla), muistiinpanot
+  laatikkonsa: BibTeX (`#bibtex`, `<pre>`), viite lähdeluettelon muodossa
+  viidellä tyylillä (`#citation`, `citation.to_citations`, ks. alla), muistiinpanot
   (`#notes-box`) tai tagit (`#tags-box`, ks. Tagit). Laatikot ovat
   samannäköisiä (luokka `reference-box`).
 * Muistiinpanolaatikko on lomake, jonka tekstikentässä (`#notes-text`,
   tyhjänä harmaa `No notes.`) muistiinpanoja voi muokata suoraan. Sen alla
   ovat reunattomat tekstipainikkeet `save` ja `undo` (ks. Muistiinpanot).
-  `save` on `bibtex`-painikkeen ja `undo` `apa`-painikkeen kohdalla: painikkeet,
+  `save` on `bibtex`-painikkeen ja `undo` `cite`-painikkeen kohdalla: painikkeet,
   laatikot ja `save`/`undo` ovat samassa CSS-ruudukossa (`.reference-panels`,
   neljä sisällön levyistä saraketta), ja painikerivi ja lomake osallistuvat
   siihen `display: contents` -määreellä.
+* `cite`-laatikossa tyylit ovat allekkain aakkosjärjestyksessä (APA, Chicago,
+  Harvard, IEEE, MLA) `<dl>`-listana (`.citations`), ja tyylit erottaa ohut
+  poikkiviiva, joka ulottuu laatikon reunasta reunaan. Tyylin nimi (`<dt>`)
+  on pieni ja harmaa, ja sen yläpuolella on leveä väli (viiva ja 1,25rem
+  molemmin puolin) ja alapuolella kapea (0,3rem), joten nimi kuuluu selvästi
+  alla olevaan viitteeseen (`<dd id="citation-apa">` jne.). Nimen rivillä
+  oikeassa reunassa on tekstipainike `copy`, joka kopioi viitteen tekstinä
+  (ilman kursivointia) leikepöydälle ja näyttää hetken `copied` (`copy.js`,
+  sama skripti kuin `copy bibtex`: jokainen `data-copy-target`-painike
+  kopioi nimeämänsä elementin tekstin). Ilman JavaScriptiä `copy`-painikkeet
+  on piilotettu.
 * Laatikoista on auki enintään yksi; oletuksena kaikki ovat kiinni
   (`hidden`). `reference_boxes.js` avaa painetun painikkeen laatikon ja sulkee
   muut, ja avoimen laatikon painike sulkee sen (`aria-expanded`). Ilman
@@ -797,9 +810,46 @@ viime kädessä tietokannan rajoitteella.
 * Koska arvot kääritään aaltosulkeisiin, pariton `{` tai `}` rikkoisi tietueen.
   Siksi lisäyksen validointi hylkää kentät, joiden aaltosulkeet eivät täsmää.
 
-### Lähdeluettelomuoto (`citation.to_citation`)
+### Lähdeluettelomuoto (`citation`)
 
-Bibtex-sivun lähdeviitelaatikon viite on APA:n kaltaisessa muodossa:
+`citation.to_citations` palauttaa viitteen viidellä tyylillä listana
+(tunniste, nimi, viite); tyylit ja niiden järjestys ovat listassa
+`citation.STYLES`. Kukin tyyli on omassa moduulissaan (`to_apa`, `to_chicago`,
+`to_harvard`, `to_ieee`, `to_mla`).
+
+| Tyyli | Esimerkki (artikkeli) |
+| --- | --- |
+| APA 7 | Martin, R. C., & Fowler, M. (2008). Clean Code. *Journal of Software*, *3*(2), 10–20. https://doi.org/10.1000/182 |
+| Chicago 17 (notes and bibliography, lähdeluettelo) | Martin, Robert C., and Martin Fowler. “Clean Code.” *Journal of Software* 3, no. 2 (2008): 10–20. https://doi.org/10.1000/182. |
+| Harvard (Cite Them Right) | Martin, R.C. and Fowler, M. (2008) ‘Clean Code’, *Journal of Software*, 3(2), pp. 10–20. Available at: https://doi.org/10.1000/182 |
+| IEEE | R. C. Martin and M. Fowler, “Clean Code,” *Journal of Software*, vol. 3, no. 2, pp. 10–20, 2008, doi: 10.1000/182. |
+| MLA 9 | Martin, Robert C., and Martin Fowler. “Clean Code.” *Journal of Software*, vol. 3, no. 2, 2008, pp. 10–20. https://doi.org/10.1000/182. |
+
+Yhteiset ratkaisut:
+
+* Nimet luetaan BibTeXin tavoin (`citation/names.py`): `Sukunimi, Etunimi`,
+  `Etunimi Sukunimi`, `von Sukunimi, Jr, Etunimi`; pienellä alkavat sanat
+  (van, de la) ovat von-osa. Nimet erotetaan `and`-sanan kohdalta, paitsi
+  aaltosulkeiden sisällä; kokonaan aaltosulkeissa oleva nimi
+  (`{ACME Inc.}`) on organisaatio, jota ei jaeta. Nimikirjaimet muodostetaan
+  etunimistä (`Jean-Paul` → `J.-P.`, Harvardissa ilman välilyöntiä `R.C.`).
+* Tekijöitä näytetään tyylin rajaan asti: APA 20 (sen yli 19, `. . .` ja
+  viimeinen), Chicago 10 (yli: 7 ja `et al.`), Harvard 3, IEEE 6 ja MLA 2
+  (yli: ensimmäinen ja `et al.`).
+* Ilman kirjoittajia alkuun tulevat toimittajat tyylin merkinnällä (`(Ed.)`,
+  `ed.`, `(ed.)`, `Ed.`, `editor`), ja ilman kumpiakaan otsikko. Puuttuva
+  vuosi on APA:ssa ja Chicagossa `n.d.`, Harvardissa `(no date)`, ja IEEE ja
+  MLA jättävät sen pois.
+* Tyypit on ryhmitelty sen mukaan, miten tyylit ne kirjoittavat
+  (`common.KINDS`): artikkeli, kirja (book, booklet, manual, misc,
+  proceedings), kirjan luku (inbook), kirjan tai konferenssin osa
+  (incollection, inproceedings, conference), opinnäyte, raportti ja
+  julkaisematon käsikirjoitus. Artikkelien ja osien otsikot ovat
+  lainausmerkeissä (APA:ssa ilman), kirjojen kursiivilla.
+* Otsikoiden kirjainkokoa ei muuteta, vaikka APA ja Harvard käyttävät
+  virkekokoa, koska erisnimiä ei voi tunnistaa luotettavasti.
+
+APA:n muodot tyypeittäin:
 
 | Tyyppi | Muoto |
 | --- | --- |
@@ -823,9 +873,9 @@ Bibtex-sivun lähdeviitelaatikon viite on APA:n kaltaisessa muodossa:
 * Kaikilla tyypeillä loppuun lisätään note, DOI ja URL, jos ne on annettu.
 
 * Valinnaiset kentät jätetään pois, jos ne ovat tyhjiä.
-* Kirjoittajat erotetaan `and`-sanan kohdalta ja yhdistetään muotoon
-  `A & B` tai `A, B, & C`. Nimet näytetään sellaisinaan, eikä etunimiä
-  lyhennetä.
+* Kirjoittajat yhdistetään muotoon `A, & B` tai `A, B, & C`, ja etunimistä
+  näytetään nimikirjaimet (`Martin, R. C.`). Kirjan tai konferenssin
+  toimittajat ovat muodossa `In R. Roe & P. Poe (Eds.), …`.
 * Sivuvälin viiva muutetaan ajatusviivaksi (`12-34` → `12–34`), ja DOI:n eteen
   lisätään `https://doi.org/`, ellei se jo ole osoite.
 * Pistettä ei lisätä, jos teksti päättyy jo pisteeseen, kysymys- tai
@@ -839,7 +889,7 @@ Bibtex-sivun lähdeviitelaatikon viite on APA:n kaltaisessa muodossa:
 * **Yläpalkki** (vain kirjautuneelle, kaikilla sivuilla): vasemmalla `add` ja
   `view`, keskellä sovelluksen nimi, oikealla `theme`-valikko ja `log out`.
   Sivu, jolla ollaan, on alleviivattu (luokka `active`). `theme` näyttää
-  samalta kuin tyypin `more`-valikko ja bibtex-sivun `bibtex`-, `apa`-,
+  samalta kuin tyypin `more`-valikko ja bibtex-sivun `bibtex`-, `cite`-,
   `notes`- ja `tags`-painikkeet (teksti ja ohut kulma, `<details>`), ja sen
   alla aukeavassa laatikossa ovat `dark`, `light`, `purple`, `blue` ja `green`; valittu on
   alleviivattu.
@@ -893,8 +943,9 @@ Bibtex-sivun lähdeviitelaatikon viite on APA:n kaltaisessa muodossa:
 | `reference_validation_test.py` | Tyyppimäärittelyt, viitteen ja avaimen validointi, aaltosulkeiden täsmäys, sukunimen poiminta, avaimen generointi |
 | `reference_repository_test.py` | Viitteen tallennus ja luku, avaimen uniikkius ja generointi, käyttäjäkohtaisuus, erikoismerkit, viiteavainrajoite |
 | `bibtex_test.py` | BibTeX-muotoilu kaikille tyypeille, erikoismerkit, sivuvälit |
-| `citation_test.py` | Lähdeluettelomuoto kaikille tyypeille pakollisilla ja kaikilla kentillä, kirjoittajien yhdistäminen, pisteet, sivuvälit, escapointi |
-| `references_test.py` | Listaus (sisältö, järjestys, vain omat viitteet, escapointi), bibtex-sivu (sisältö, painikkeiden järjestys, laatikoiden järjestys, lähdeviite- ja kenttälaatikko sekä niiden escapointi, 404 toisen käyttäjän viitteelle), back-osoitteen rajaus |
+| `citation_test.py` | APA-muoto kaikille tyypeille pakollisilla ja kaikilla kentillä, kirjoittajien yhdistäminen nimikirjaimin, pisteet, sivuvälit, escapointi |
+| `citation_styles_test.py` | Nimien jäsennys (järjestykset, von, Jr, organisaatio, LaTeX, `and` aaltosulkeissa) ja nimikirjaimet; jokainen tyyli artikkelille, kirjalle, konferenssijulkaisulle ja toimittajille; tekijämäärän rajat, toimittajat ilman kirjoittajia, puuttuva vuosi, kysymysmerkkiin päättyvä otsikko, otsikko alussa ilman tekijöitä, escapointi; jokainen tyyppi jokaisella tyylillä kaikilla ja vain pakollisilla kentillä ilman tyhjiä osia; tyylien järjestys |
+| `references_test.py` | Listaus (sisältö, järjestys, vain omat viitteet, escapointi), bibtex-sivu (sisältö, painikkeiden järjestys, laatikoiden järjestys, lähdeviite- ja kenttälaatikko sekä niiden escapointi, cite-laatikon tyylit nimineen ja `copy`-painikkeineen, 404 toisen käyttäjän viitteelle), back-osoitteen rajaus |
 | `notes_test.py` | Muistiinpanojen validointi (rivinvaihdot, tyhjä, pituusraja), lomakkeen kenttä, tallennus kaikilla tyypeillä, arvon säilyminen virheessä, muokkaus ja poisto, ei vaikuta saman viitteen tunnistukseen eikä hakuun, ei BibTeXissä, lähdeviitteessä eikä .bib-tiedostossa, bibtex-sivun painikkeet ja laatikot (järjestys, oletuksena kiinni, toiminta ilman JavaScriptiä), muistiinpanojen tallennus laatikosta (save ja undo, vain muistiinpanot muuttuvat, tyhjennys, paluu hakuun, pituusraja, CSRF, kirjautuminen, toisen käyttäjän viite) |
 | `edit_reference_test.py` | Bibtex-sivun edit- ja delete-painikkeet, muokkauslomake (nykyiset arvot, sijainti, ei muuta lomakkeen alla, back-osoitteen säilyminen), tallennus (lomake pysyy auki, `saved` kerran `cancel`-painikkeen oikealla puolella, ei epäonnistuneessa tallennuksessa; kentät, tyypin vaihto, avaimen vaihto ja uudelleengenerointi, virhetilanteet), poisto, kirjautumis- ja CSRF-vaatimus, toisen käyttäjän viitteet |
 | `add_reference_test.py` | Lisäysreitti: lomake, kaikki kolme tyyppiä, virhetilanteet, arvojen säilyminen ja escapointi, kirjautumis- ja CSRF-vaatimus |
@@ -937,7 +988,11 @@ selaimesta ja verrataan sivun BibTeXiin; selainkontekstille annetaan
 leikepöytäoikeudet), painikkeiden sijainti kenttälaatikon yläpuolella sen
 reunojen sisällä (myös 360 px leveällä näytöllä), kenttälaatikko ylimpänä ja
 BibTeX-, lähdeviite- ja muistiinpanolaatikko painikkeiden alla samanlevyisinä,
-laatikoiden sisältö, back-painike ja se, ettei toisen käyttäjän viitettä näe.
+laatikoiden sisältö, back-painike, se ettei toisen käyttäjän viitettä näe sekä
+`cite`: tyylit nimineen aakkosjärjestyksessä, kursivointi jokaisessa tyylissä,
+nimen yläpuolella selvästi suurempi väli kuin alapuolella, nimen koko ja väri,
+`copy` nimen oikealla puolella, viitteen kopiointi leikepöydälle ja `copy
+bibtex` edelleen BibTeXille.
 
 `search.robot` testaa haun selaimessa: yksi hakukenttä listan yläpuolella,
 haku otsikolla, kirjoittajalla ja vuodella, kirjainkoko ja ääkköset,
@@ -989,7 +1044,7 @@ tyyppisuodatin.
 
 `notes.robot` testaa muistiinpanot ja bibtex-sivun painikkeet selaimessa:
 muistiinpanokenttä isona laatikkona lomakkeen lopussa, kenttälaatikko näkyvissä
-ja muut laatikot kiinni aluksi, `bibtex`, `apa` ja `notes` rivissä
+ja muut laatikot kiinni aluksi, `bibtex`, `cite` ja `notes` rivissä
 kenttälaatikon alla, niiden ulkoasu (ei reunusta, ohut kulma, alleviivaus
 auki ollessa), vain yksi laatikko auki kerrallaan ja sulkeminen omasta
 painikkeesta, rivinvaihtojen säilyminen, `No notes.`, muistiinpanot eivät
@@ -997,7 +1052,7 @@ BibTeXissä eivätkä lähdeviitteessä, `copy bibtex` BibTeX-laatikon ollessa k
 muistiinpanojen muokkaus lomakkeella sekä kirjoittaminen ja tallennus suoraan
 laatikossa (`save`, laatikko auki tallennuksen jälkeen, `undo` palauttaa
 tallennetun tai tyhjentää, tallentamaton muutos häviää, `save` `bibtex`-painikkeen
-ja `undo` `apa`-painikkeen kohdalla, leveys kapealla näytöllä) sekä kaikki
+ja `undo` `cite`-painikkeen kohdalla, leveys kapealla näytöllä) sekä kaikki
 laatikot näkyvissä ilman JavaScriptiä (selainkonteksti `javaScriptEnabled=False`).
 
 `tags.robot` testaa tagit selaimessa: tagien kirjoitus lisäyslomakkeella
@@ -1225,12 +1280,18 @@ Keskeiset valinnat koottuna; yksityiskohdat ovat viitatuissa luvuissa.
   koska sitä ei voi perua.
 * Painikkeet ovat laatikoiden yläpuolella palstan sisällä eivätkä niiden
   sivuilla, joten sivu mahtuu kapeallekin näytölle samassa järjestyksessä.
-* Ylimpänä on kenttäluettelo, koska se on luettavin. BibTeX,
-  lähdeluettelotyylinen viite (APA:n kaltainen, yksi kiinteä tyyli) ja
-  muistiinpanot avataan tarvittaessa omista painikkeistaan, ja niistä on auki
-  enintään yksi, jotta sivu pysyy lyhyenä. `copy bibtex` toimii avaamatta
-  BibTeXiä. Tyylin valintaa ei ole, koska BibTeX on sovelluksen varsinainen
-  tuotos ja LaTeX muotoilee lähdeluettelon itse.
+* Ylimpänä on kenttäluettelo, koska se on luettavin. BibTeX, viite
+  lähdeluettelon muodossa ja muistiinpanot avataan tarvittaessa omista
+  painikkeistaan, ja niistä on auki enintään yksi, jotta sivu pysyy lyhyenä.
+  `copy bibtex` toimii avaamatta BibTeXiä.
+* `cite` näyttää viitteen kerralla viidellä yleisimmällä tyylillä (APA,
+  Chicago, Harvard, IEEE ja MLA) tyylin valinnan sijaan, jotta käyttäjä näkee
+  ja voi kopioida tarvitsemansa tyylin yhdellä painalluksella. IEEE on
+  tietojenkäsittelytieteen ja tekniikan yleisin tyyli, Harvard on yleinen
+  suomalaisissa korkeakouluissa, ja MLA ja Chicago ovat humanististen ja
+  yhteiskuntatieteellisten alojen perustyylit. Chicagosta on valittu notes and
+  bibliography -lähdeluettelomuoto, koska author-date-muoto on lähes sama kuin
+  Harvard. Painikkeen nimi on `cite`, koska sitä ei ole sidottu yhteen tyyliin.
 * Muistiinpanot ovat käyttäjän omia eivätkä BibTeX-kenttä, joten ne eivät
   päädy BibTeXiin eivätkä vaikuta hakuun tai saman viitteen tunnistukseen.
 

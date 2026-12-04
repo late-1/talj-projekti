@@ -51,8 +51,10 @@ Nykyiset ominaisuudet:
   laatikon kentällä tagit voi suodattaa (`×` tyhjentää kentän). Tagi, joka
   ei ole enää missään viitteessä, poistuu itsestään
 * viitteen sivulla ylimpänä kaikki täytetyt kentät, ja niiden alla painikkeet
-  `bibtex`, `apa`, `notes` ja `tags`, joista kukin avaa oman laatikkonsa:
-  BibTeX, lähdeluettelotyylinen viite, muistiinpanot tai tagit
+  `bibtex`, `cite`, `notes` ja `tags`, joista kukin avaa oman laatikkonsa:
+  BibTeX, viite lähdeluettelon muodossa tyyleillä APA, Chicago, Harvard,
+  IEEE ja MLA (kukin kopioitavissa `copy`-painikkeella), muistiinpanot tai
+  tagit
 * väritykset: valitaan yläpalkin `theme`-valikosta (`dark`, `light`,
   `purple`, `blue` tai `green`), ja valinta säilyy selaimessa
 
@@ -175,7 +177,7 @@ src/schema.sql          tietokannan taulut
 src/util.py             syötteiden validointi, viiteavaimen muodostus
 src/reference_types.py  tuetut viitetyypit ja niiden kentät
 src/bibtex.py           viitteen muotoilu BibTeX-muotoon
-src/citation.py         viitteen muotoilu lähdeluettelon muotoon
+src/citation/           viitteen muotoilu lähdeluettelon muotoon (viisi tyyliä)
 src/repositories/       tietokantakyselyt
 src/entities/           tietoa kuvaavat luokat
 src/templates/          HTML-sivut

@@ -178,7 +178,7 @@ def test_notes_are_not_in_bibtex_citation_or_details(client, actions, with_notes
 
 def test_bibtex_page_has_three_buttons_below_the_details(client, actions, with_notes):
     page = text_of(client.get(f"/references/{with_notes.id}"))
-    for name, label, box in [("bibtex", "bibtex", "bibtex"), ("citation", "apa", "citation"),
+    for name, label, box in [("bibtex", "bibtex", "bibtex"), ("citation", "cite", "citation"),
                              ("notes", "notes", "notes-box")]:
         assert re.search(
             rf'<button type="button" class="box-toggle" id="show-{name}" data-box="{box}"\s+'
@@ -192,7 +192,7 @@ def test_bibtex_page_has_three_buttons_below_the_details(client, actions, with_n
 def test_boxes_are_closed_by_default_and_shown_without_javascript(client, actions, with_notes):
     page = text_of(client.get(f"/references/{with_notes.id}"))
     assert '<pre class="bibtex toggled-box" id="bibtex" hidden>' in page
-    assert '<p class="reference-box citation toggled-box" id="citation" hidden>' in page
+    assert '<div class="reference-box citation toggled-box" id="citation" hidden>' in page
     assert 'id="notes-box" hidden>' in page
     noscript = page[page.index("<noscript>"):page.index("</noscript>")]
     assert ".box-toggle { display: none; }" in noscript

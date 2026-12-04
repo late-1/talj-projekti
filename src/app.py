@@ -244,14 +244,14 @@ def get_own_reference(reference_id):
 def render_reference(reference, back, edit_form=None):
     """
     The BibTeX page: the fields of the reference, and below them the BibTeX,
-    the citation, the notes and the tags behind their own buttons. With
+    the citations, the notes and the tags behind their own buttons. With
     edit_form, the edit form is shown above the fields.
     """
     return render_template(
         "show_reference.html",
         reference=reference,
         bibtex=bibtex.to_bibtex(reference),
-        citation=citation.to_citation(reference),
+        citations=citation.to_citations(reference),
         labels=reference_types.SHORT_LABELS,
         back=back,
         show_url=reference_url(reference.id, back),

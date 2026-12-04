@@ -11,7 +11,7 @@ Documentation  US#47 Notes: the user can write own notes on a reference.
 ...  US#50 Reference page: the user sees the details of the reference first and opens the BibTeX, the citation or the notes when needed.
 ...  Acceptance criteria:
 ...  1. The topmost box of the reference page has the type, the key and every filled field of the reference (also references.robot).
-...  2. Below it are the buttons bibtex, apa and notes, which look like the more menu of the types.
+...  2. Below it are the buttons bibtex, cite and notes, which look like the more menu of the types.
 ...  3. Each button opens its own box below it: the BibTeX, the citation or the notes. At most one box is open, and all are closed at first. The button of the open box closes it.
 ...  4. copy bibtex copies the BibTeX even when the BibTeX box is closed.
 ...  5. The page works on a narrow screen too. Without JavaScript every box is shown.
@@ -96,15 +96,15 @@ Fields are shown and the other boxes are closed at first
     # the buttons are in a row below the fields, bibtex at the left side
     ${details}=  Get BoundingBox  id=details
     ${bibtex}=  Get BoundingBox  id=show-bibtex
-    ${apa}=  Get BoundingBox  id=show-citation
+    ${cite}=  Get BoundingBox  id=show-citation
     ${notes}=  Get BoundingBox  id=show-notes
     Should Be True  ${details}[y] + ${details}[height] <= ${bibtex}[y]
     Should Be True  abs(${bibtex}[x] - ${details}[x]) < 2
-    Should Be True  ${bibtex}[x] + ${bibtex}[width] < ${apa}[x]
-    Should Be True  ${apa}[x] + ${apa}[width] < ${notes}[x]
-    Should Be True  abs(${bibtex}[y] - ${apa}[y]) < 2 and abs(${apa}[y] - ${notes}[y]) < 2
+    Should Be True  ${bibtex}[x] + ${bibtex}[width] < ${cite}[x]
+    Should Be True  ${cite}[x] + ${cite}[width] < ${notes}[x]
+    Should Be True  abs(${bibtex}[y] - ${cite}[y]) < 2 and abs(${cite}[y] - ${notes}[y]) < 2
     Get Text  id=show-bibtex  ==  bibtex
-    Get Text  id=show-citation  ==  apa
+    Get Text  id=show-citation  ==  cite
     Get Text  id=show-notes  ==  notes
 
 Buttons look like the more menu
@@ -128,7 +128,7 @@ Only one box is open at a time
     Get Text  id=bibtex  *=  @article{martin2008,
     Click  id=show-citation
     Only Box Should Be Open  citation
-    Get Text  id=citation  *=  Martin, Robert (2008). Clean Code.
+    Get Text  id=citation-apa  *=  Martin, R. (2008). Clean Code.
     Click  id=show-notes
     Only Box Should Be Open  notes-box
     # the open box closes from its own button
@@ -227,19 +227,19 @@ Notes that are not saved are lost
     Open The Notes
     Get Text  id=notes-text  ==  ${NOTES}
 
-Save is below bibtex and undo below apa
+Save is below bibtex and undo below cite
     Add Article With Notes
     Open The Notes
     ${bibtex}=  Get BoundingBox  id=show-bibtex
-    ${apa}=  Get BoundingBox  id=show-citation
+    ${cite}=  Get BoundingBox  id=show-citation
     ${notes}=  Get BoundingBox  id=notes-text
     ${save}=  Get BoundingBox  id=save-notes
     ${undo}=  Get BoundingBox  id=undo-notes
     Should Be True  abs(${save}[x] - ${bibtex}[x]) < 1
-    Should Be True  abs(${undo}[x] - ${apa}[x]) < 1
+    Should Be True  abs(${undo}[x] - ${cite}[x]) < 1
     Should Be True  ${notes}[y] + ${notes}[height] <= ${save}[y]
     Should Be True  abs(${save}[y] - ${undo}[y]) < 1
-    # text buttons like bibtex and apa, without a border
+    # text buttons like bibtex and cite, without a border
     FOR  ${button}  IN  save-notes  undo-notes
         Get Style  id=${button}  border-top-style  ==  none
         ${font}=  Get Style  id=show-bibtex  font-size

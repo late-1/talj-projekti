@@ -155,9 +155,8 @@ def page_of_reference(client, actions, **fields):
     return text_of(client.get(f"/references/{reference.id}"))
 
 
-def citation_on_page(page):
-    match = re.search(r'<p class="reference-box citation[^"]*" id="citation"[^>]*>(.*?)</p>',
-                      page, re.S)
+def citation_on_page(page, style="apa"):
+    match = re.search(rf'<dd id="citation-{style}">(.*?)</dd>', page, re.S)
     return match.group(1)
 
 
@@ -181,7 +180,7 @@ def test_bibtex_page_shows_details_above_the_bibtex_and_citation(client, actions
     order = [page.index(f'id="{name}"') for name in ["details", "bibtex", "citation", "notes-box"]]
     assert order == sorted(order)
 
-    assert citation_on_page(page) == "Martin, Robert (2008). Clean Code. " \
+    assert citation_on_page(page) == "Martin, R. (2008). Clean Code. " \
         "<i>Journal of Software</i>, <i>12</i>, 12–34."
     details = details_on_page(page)
     assert "citation" not in details
@@ -219,6 +218,29 @@ def test_details_escape_content(client, actions, logged_in):
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in details_on_page(page)
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in citation_on_page(page)
     assert "<i>&lt;b&gt;Journal&lt;/b&gt;</i>" in citation_on_page(page)
+
+
+def test_cite_box_lists_every_style_with_its_name_and_copy(client, actions, logged_in):
+    page = page_of_reference(client, actions)
+    box = page[page.index('id="citation"'):]
+    box = box[:box.index("</dl>")]
+    assert '<dl class="citations">' in box
+    names = re.findall(r'<span class="citation-style">([^<]*)</span>', box)
+    assert names == ["APA", "Chicago", "Harvard", "IEEE", "MLA"]
+    for style_id, name in [("apa", "APA"), ("chicago", "Chicago"), ("harvard", "Harvard"),
+                           ("ieee", "IEEE"), ("mla", "MLA")]:
+        # the name above the citation, copy next to the name
+        assert re.search(
+            rf'<dt>\s*<span class="citation-style">{name}</span>\s*'
+            rf'<button type="button" class="text-button copy-citation" id="copy-{style_id}"\s+'
+            rf'data-copy-target="citation-{style_id}"\s+'
+            rf'aria-label="copy the {name} citation">copy</button>\s*</dt>\s*'
+            rf'<dd id="citation-{style_id}">', box)
+    assert citation_on_page(page, "ieee").startswith("R. Martin, “Clean Code,” ")
+    assert citation_on_page(page, "mla").startswith("Martin, Robert. “Clean Code.” ")
+    # copy needs JavaScript
+    noscript = page[page.index("<noscript>"):page.index("</noscript>")]
+    assert ".copy-citation { display: none; }" in noscript
 
 
 def test_copy_script_is_served(client):

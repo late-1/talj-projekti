@@ -3,7 +3,7 @@ import re
 import pytest
 
 from bibtex import to_bibtex
-from citation import to_citation
+from citation import to_apa
 from entities.reference import Reference
 from reference_types import ENTRY_TYPES, MAIN_TYPES, MORE_TYPES, fields_of
 from repositories import reference_repository
@@ -175,34 +175,34 @@ def test_url_is_written_as_such():
     ("booklet", {"title": "How to Cite", "howpublished": "Handed out", "year": "2020"},
      "<i>How to Cite</i>. (2020). Handed out."),
     ("conference", EXAMPLES["conference"],
-     "Doe, Jane (2019). On Keys. In <i>Proc. of Keys</i>."),
+     "Doe, J. (2019). On Keys. In <i>Proc. of Keys</i>."),
     ("inbook", dict(EXAMPLES["inbook"], pages="5-9", address="Helsinki"),
-     "Doe, Jane (2018). <i>Big Book</i> (Chapter 3, pp. 5–9). Helsinki: Gaudeamus."),
+     "Doe, J. (2018). <i>Big Book</i> (Chapter 3, pp. 5–9). Helsinki: Gaudeamus."),
     ("incollection", dict(EXAMPLES["incollection"], editor="Roe, Rick and Poe, Pia", pages="1-2"),
-     "Doe, Jane (2017). A Part. In Roe, Rick &amp; Poe, Pia (Eds.), "
+     "Doe, J. (2017). A Part. In R. Roe &amp; P. Poe (Eds.), "
      "<i>Collected Works</i> (pp. 1–2). Gaudeamus."),
     ("manual", {"title": "User Guide", "organization": "ACME", "edition": "2nd"},
      "<i>User Guide</i> (2nd ed.). (n.d.). ACME."),
     ("mastersthesis", EXAMPLES["mastersthesis"],
-     "Doe, Jane (2016). <i>Thesis</i>. [Master&#39;s thesis, University of Helsinki]."),
+     "Doe, J. (2016). <i>Thesis</i>. [Master&#39;s thesis, University of Helsinki]."),
     ("misc", {"title": "Some Page", "url": "https://example.com"},
      "<i>Some Page</i>. (n.d.). https://example.com"),
     ("misc", {}, "(n.d.)."),
     ("phdthesis", EXAMPLES["phdthesis"],
-     "Doe, Jane (2015). <i>Dissertation</i>. [Doctoral dissertation, University of Helsinki]."),
+     "Doe, J. (2015). <i>Dissertation</i>. [Doctoral dissertation, University of Helsinki]."),
     ("proceedings", dict(EXAMPLES["proceedings"], editor="Roe, Rick", volume="2"),
-     "Roe, Rick (Ed.) (2014). <i>Proceedings of Keys</i> (Vol. 2)."),
+     "Roe, R. (Ed.) (2014). <i>Proceedings of Keys</i> (Vol. 2)."),
     ("techreport", dict(EXAMPLES["techreport"], number="C-2013-1"),
-     "Doe, Jane (2013). <i>Report</i> (Report No. C-2013-1). University of Helsinki."),
+     "Doe, J. (2013). <i>Report</i> (Report No. C-2013-1). University of Helsinki."),
     ("unpublished", EXAMPLES["unpublished"],
-     "Doe, Jane (n.d.). <i>Draft</i>. [Unpublished manuscript]. Manuscript in preparation."),
+     "Doe, J. (n.d.). <i>Draft</i>. [Unpublished manuscript]. Manuscript in preparation."),
 ])
 def test_citation_of_each_type(entry_type, fields, expected):
-    assert str(to_citation(reference(entry_type, **fields))) == expected
+    assert str(to_apa(reference(entry_type, **fields))) == expected
 
 
 def test_citation_values_are_escaped():
-    text = str(to_citation(reference("misc", title="<b>", howpublished="<i>")))
+    text = str(to_apa(reference("misc", title="<b>", howpublished="<i>")))
     assert "<b>" not in text and "&lt;b&gt;" in text and "&lt;i&gt;" in text
 
 

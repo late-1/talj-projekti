@@ -3,7 +3,7 @@ Documentation  US#18 and US#30: a reference can be edited and deleted.
 ...
 ...  US#63 Editing a reference: the user can save the changes and go on editing in the same view.
 ...  Acceptance criteria:
-...  1. Below the row of buttons, the edit view has only the edit form. The details of the reference and the bibtex, apa, notes and tags buttons with their boxes are not shown while editing.
+...  1. Below the row of buttons, the edit view has only the edit form. The details of the reference and the bibtex, cite, notes and tags buttons with their boxes are not shown while editing.
 ...  2. save saves the changes and keeps the edit view open.
 ...  3. After saving, saved is shown on the right side of cancel. It is shown only once and not after a failed save.
 ...  4. cancel closes the form without saving anything.

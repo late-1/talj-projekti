@@ -47,7 +47,7 @@
   </dl>
 
   {#
-    Each button (bibtex, apa, notes, tags) opens its box below the buttons and closes the others;
+    Each button (bibtex, cite, notes, tags) opens its box below the buttons and closes the others;
     by default all are closed (reference_boxes.js). Without JavaScript the
     buttons are hidden and the boxes are shown.
   #}
@@ -56,7 +56,7 @@
     <button type="button" class="box-toggle" id="show-bibtex" data-box="bibtex"
             aria-expanded="false" aria-controls="bibtex">bibtex</button>
     <button type="button" class="box-toggle" id="show-citation" data-box="citation"
-            aria-expanded="false" aria-controls="citation">apa</button>
+            aria-expanded="false" aria-controls="citation">cite</button>
     <button type="button" class="box-toggle" id="show-notes" data-box="notes-box"
             aria-expanded="false" aria-controls="notes-box">notes</button>
     <button type="button" class="box-toggle" id="show-tags" data-box="tags-box"
@@ -71,12 +71,29 @@
       .tag-add { display: none; }
       .tag-new[hidden] { display: inline-flex; }
       .tag-cancel { display: none; }
+      .copy-citation { display: none; }
     </style>
   </noscript>
 
   <pre class="bibtex toggled-box" id="bibtex" hidden>{{ bibtex }}</pre>
 
-  <p class="reference-box citation toggled-box" id="citation" hidden>{{ citation }}</p>
+  {#
+    cite: the reference in every citation style, one below the other, the
+    name of each style above its citation with copy next to it (copy.js)
+  #}
+  <div class="reference-box citation toggled-box" id="citation" hidden>
+    <dl class="citations">
+      {% for style_id, name, text in citations %}
+      <dt>
+        <span class="citation-style">{{ name }}</span>
+        <button type="button" class="text-button copy-citation" id="copy-{{ style_id }}"
+                data-copy-target="citation-{{ style_id }}"
+                aria-label="copy the {{ name }} citation">copy</button>
+      </dt>
+      <dd id="citation-{{ style_id }}">{{ text }}</dd>
+      {% endfor %}
+    </dl>
+  </div>
 
   {#
     The notes can be written here directly. save stores them; undo (a reset

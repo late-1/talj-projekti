@@ -1,7 +1,17 @@
 *** Settings ***
 Documentation  US#1, US#2 and US#19: the references are listed and each opens its own page with the BibTeX and the citation.
 ...  US#50: the details are in the topmost box of the reference page; the other criteria of US#50 are in notes.robot.
+...
+...  US#94 Citation styles: the user sees the reference in five citation styles and can copy them.
+...  Acceptance criteria:
+...  1. The cite button of the reference page opens a box with the reference in the styles APA, Chicago, Harvard, IEEE and MLA, one below the other in alphabetical order.
+...  2. The name of each style is above its citation, small and grey, with a clearly wider space above it than below it. A thin line from side to side of the box separates the styles.
+...  3. The names of journals and books are in italics.
+...  4. The authors are written as each style wants (APA with initials), with the limits of each style for the number of authors (unit tests).
+...  5. Every reference type is written in every style (unit tests).
+...  6. copy at the right side on the line of the name copies the citation to the clipboard and shows copied for a moment.
 Resource  resource.robot
+Library   Collections
 Suite Setup      Open Browser With Clipboard
 Suite Teardown   Close Browser
 Test Setup       Reset Application And Register
@@ -149,8 +159,9 @@ Details show the citation and every filled field
     Add Article
     Open List
     Click  .reference-card
-    Get Text  id=citation  ==  Martin, Robert (2008). Clean Code. Journal of Software, 12–34.
-    Get Style  id=citation >> i  font-style  ==  italic
+    Click  id=show-citation
+    Get Text  id=citation-apa  ==  Martin, R. (2008). Clean Code. Journal of Software, 12–34.
+    Get Style  id=citation-apa >> i  font-style  ==  italic
     Get Text  id=data-type  ==  article
     Get Text  id=data-key  ==  martin2008
     Get Text  id=data-author  ==  Martin, Robert
@@ -180,3 +191,67 @@ User sees only own references
     Go To  ${url}
     Get Text  body  not contains  Secret of Maija
     Get Element Count  id=bibtex  ==  0
+
+Cite shows every style below each other with its name above it
+    Add Article  author=Martin, Robert C. and Fowler, Martin
+    Open List
+    Click  .reference-card
+    Get Text  id=show-citation  ==  cite
+    Click  id=show-citation
+    ${names}=  Get Elements  .citation-style
+    ${texts}=  Create List
+    FOR  ${name}  IN  @{names}
+        ${text}=  Get Text  ${name}
+        Append To List  ${texts}  ${text}
+    END
+    ${expected}=  Create List  APA  Chicago  Harvard  IEEE  MLA
+    Lists Should Be Equal  ${texts}  ${expected}
+    Get Text  id=citation-chicago  ==  Martin, Robert C., and Martin Fowler. “Clean Code.” Journal of Software (2008): 12–34.
+    Get Text  id=citation-ieee  ==  R. C. Martin and M. Fowler, “Clean Code,” Journal of Software, pp. 12–34, 2008.
+    FOR  ${style}  IN  apa  chicago  harvard  ieee  mla
+        Get Style  id=citation-${style} >> i  font-style  ==  italic
+    END
+    # each name is just above its citation, with much more space above the name
+    ${places}=  Evaluate JavaScript  .citations
+    ...  (list) => Array.from(list.querySelectorAll("dt")).map((name) => {
+    ...  const above = name.previousElementSibling; const below = name.nextElementSibling;
+    ...  const rect = name.getBoundingClientRect();
+    ...  return {above: above ? rect.top - above.getBoundingClientRect().bottom : -1,
+    ...  below: below.getBoundingClientRect().top - rect.bottom}; })
+    FOR  ${place}  IN  @{places}
+        Should Be True  0 <= ${place}[below] <= 8
+        IF  ${place}[above] >= 0
+            Should Be True  ${place}[above] >= 3 * ${place}[below] and ${place}[above] >= 20
+        END
+    END
+    # the name is smaller than the citation and grey like the labels of the fields
+    ${name}=  Get Style  .citation-style >> nth=0  font-size
+    ${text}=  Get Style  id=citation-apa  font-size
+    Should Be True  float("${name}"[:-2]) < float("${text}"[:-2])
+    ${grey}=  Get Style  id=details >> dt >> nth=0  color
+    Get Style  .citations dt >> nth=0  color  ==  ${grey}
+
+Copy next to the name of a style copies its citation
+    Add Article
+    Open List
+    Click  .reference-card
+    Click  id=show-citation
+    # copy is on the line of the name, on its right
+    ${name}=  Get BoundingBox  .citation-style >> nth=3
+    ${copy}=  Get BoundingBox  id=copy-ieee
+    Should Be True  ${name}[x] + ${name}[width] < ${copy}[x]
+    Should Be True  abs((${name}[y] + ${name}[height]) - (${copy}[y] + ${copy}[height])) < 3
+    Click  id=copy-ieee
+    Get Text  id=copy-ieee  ==  copied
+    ${clipboard}=  Evaluate JavaScript  ${None}  () => navigator.clipboard.readText()
+    Should Be Equal  ${clipboard}  R. Martin, “Clean Code,” Journal of Software, pp. 12–34, 2008.
+    Click  id=copy-mla
+    # the text is in the clipboard when copied is shown
+    Get Text  id=copy-mla  ==  copied
+    ${clipboard}=  Evaluate JavaScript  ${None}  () => navigator.clipboard.readText()
+    Should Be Equal  ${clipboard}  Martin, Robert. “Clean Code.” Journal of Software, 2008, pp. 12–34.
+    # copy bibtex still copies the BibTeX
+    Click  id=copy
+    Get Text  id=copy  ==  copied
+    ${clipboard}=  Evaluate JavaScript  ${None}  () => navigator.clipboard.readText()
+    Should Start With  ${clipboard}  @article{martin2008,

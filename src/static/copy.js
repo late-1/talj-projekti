@@ -1,12 +1,8 @@
-// Copies the text of the element named in data-copy-target to the clipboard.
+// Each button with data-copy-target (copy bibtex, and copy of each citation
+// style) copies the text of the element named in it to the clipboard and
+// shows "copied" for a moment.
 (function () {
-  const button = document.getElementById("copy");
-  if (!button) {
-    return;
-  }
-
-  const target = document.getElementById(button.dataset.copyTarget);
-  const originalLabel = button.textContent;
+  const buttons = document.querySelectorAll("[data-copy-target]");
 
   function copyWithSelection(text) {
     // for browsers and pages (plain http) without the clipboard API
@@ -31,29 +27,33 @@
     return copyWithSelection(text);
   }
 
-  let timer = null;
+  buttons.forEach(function (button) {
+    const target = document.getElementById(button.dataset.copyTarget);
+    const originalLabel = button.textContent;
+    let timer = null;
 
-  function showLabel(label) {
-    // the button keeps its size while the shorter or longer text is shown
-    if (timer === null) {
-      const size = button.getBoundingClientRect();
-      button.style.width = size.width + "px";
-      button.style.height = size.height + "px";
+    function showLabel(label) {
+      // the button keeps its size while the shorter or longer text is shown
+      if (timer === null) {
+        const size = button.getBoundingClientRect();
+        button.style.width = size.width + "px";
+        button.style.height = size.height + "px";
+      }
+      button.textContent = label;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(function () {
+        button.textContent = originalLabel;
+        button.style.width = "";
+        button.style.height = "";
+        timer = null;
+      }, 2000);
     }
-    button.textContent = label;
-    window.clearTimeout(timer);
-    timer = window.setTimeout(function () {
-      button.textContent = originalLabel;
-      button.style.width = "";
-      button.style.height = "";
-      timer = null;
-    }, 2000);
-  }
 
-  button.addEventListener("click", function () {
-    copy(target.textContent).then(
-      function () { showLabel("copied"); },
-      function () { showLabel("copy failed"); }
-    );
+    button.addEventListener("click", function () {
+      copy(target.textContent).then(
+        function () { showLabel("copied"); },
+        function () { showLabel("copy failed"); }
+      );
+    });
   });
 })();

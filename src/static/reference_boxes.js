@@ -1,4 +1,4 @@
-// The bibtex, apa and notes buttons of the BibTeX page: each button opens its
+// The bibtex, cite, notes and tags buttons of the BibTeX page: each button opens its
 // box and closes the others, and pressing the button of the open box closes
 // it. At most one box is open at a time; by default all are closed.
 // An address ending with the id of a box (#notes-box after saving the notes)
