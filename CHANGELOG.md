@@ -7,6 +7,9 @@
 - Listauksen `all tags` -painike näyttää käyttäjän kaikki tagit hakukentän
   alle aukeavassa laatikossa. Tagin klikkaus listaa viitteet, joissa tagi on,
   ja laatikon kentällä tagit voi suodattaa (`×` tyhjentää kentän)
+- Tagien lisäys kerralla kaikkiin valittuihin viitteisiin: `add tags`
+  -painike avaa valittujen viitteiden painikkeiden alle laatikon, johon tagit
+  kirjoitetaan kuten lisäyssivulla, ja `save` lisää ne
 
 ### Laadunvarmistus
 

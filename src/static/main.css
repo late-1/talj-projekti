@@ -643,6 +643,43 @@ input[type="submit"]:hover,
   gap: 0.5rem 1rem;
 }
 
+/* add tags is pressed while its box is open */
+.search-form #add-tags[aria-expanded="true"] {
+  background: var(--text);
+  color: var(--background);
+}
+
+/*
+ * The add tags box: as wide as the buttons above it and a little below them
+ * (add_tags.js sets the place), on top of the page. One row fits between the
+ * buttons and the first reference; more rows cover the reference.
+ */
+.search-form .add-tags-box:not([hidden]) {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--background);
+}
+
+/* the comma-separated field is replaced by the boxes of tag_editor.js */
+.add-tags-box input[hidden] {
+  display: none;
+}
+
+.add-tags-box .tag-editor {
+  flex: 1;
+  margin-top: 0;
+}
+
+/* save is on the first row of the tags, as high as a tag */
+#save-tags {
+  flex: none;
+  line-height: 1.375rem;
+}
+
 .button:disabled,
 .button:disabled:hover {
   color: var(--muted);

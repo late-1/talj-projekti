@@ -405,6 +405,42 @@ def delete_selected_references():
     return redirect(back)
 
 
+@app.route("/references/tags", methods=["POST"])
+@login_required
+def add_tags_to_selected_references():
+    """
+    Adds the tags of the add tags box to every reference selected on the list
+    and returns to the same list. Nothing is added when a tag is invalid or a
+    reference would get too many tags.
+    """
+    check_csrf()
+    back = get_back_url(request.form.get("back", ""))
+
+    ids = util.selected_ids(request.form.getlist("reference_id"))
+    references = tag_repository.add_tags_to(
+        session["user_id"], reference_repository.get_references_by_ids(session["user_id"], ids)
+    )
+    if not references:
+        flash("No references selected")
+        return redirect(back)
+
+    try:
+        tags = util.validate_tags(request.form.get("tags"))
+        if not tags:
+            raise UserInputError("No tags given")
+        for reference in references:
+            util.validate_tags(", ".join(reference.tags + tags))
+    except UserInputError as error:
+        flash(str(error))
+        return redirect(back)
+
+    count = tag_repository.add_tags_to_references(
+        session["user_id"], [reference.id for reference in references], tags
+    )
+    flash(f"Tags added to {count} {'reference' if count == 1 else 'references'}", "notice")
+    return redirect(back)
+
+
 @app.route("/references/bib", methods=["POST"])
 @login_required
 def create_bib_file():

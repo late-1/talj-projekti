@@ -3,7 +3,7 @@
 {% block title %}{{ search.query or "References" }}{% endblock %}
 
 {% block content %}
-{% from "tags.html" import tag_link %}
+{% from "tags.html" import tag_link, tag_suggestions %}
 {% if total %}
 <div class="reference-list">
   <form action="/references" method="get" class="search" role="search">
@@ -82,12 +82,30 @@
       <div class="selection-actions">
         {# select.js selects or unselects every reference on the list #}
         <button type="button" class="button" id="select-all">select all</button>
+        {# opens the add tags box below the buttons (add_tags.js) #}
+        <button type="button" class="button" id="add-tags" aria-expanded="false"
+                aria-controls="add-tags-box" disabled>add tags</button>
         {# sends the selected references to /references/bib instead of deleting them #}
         <button type="submit" class="button" id="create-bib" form="delete-selected-form"
                 formaction="/references/bib" disabled>create .bib</button>
       </div>
       {# belongs to the form below; enabled by select.js when a reference is selected #}
       <button type="submit" class="button" id="delete-selected" form="delete-selected-form" disabled>delete</button>
+
+      {#
+        add tags: the tags are written as on the add page (tag_editor.js) and
+        save adds them to every selected reference. The tags go with the form
+        of the selected references, like create .bib. The box is as wide as
+        the four buttons and opens below them on top of the page (add_tags.js).
+      #}
+      <div class="reference-box add-tags-box" id="add-tags-box" hidden>
+        <label for="selected-tags" class="hidden-label">tags for the selected references</label>
+        <input type="text" name="tags" id="selected-tags" form="delete-selected-form"
+               maxlength="{{ limits.TAGS_MAX * (limits.TAG_MAX_LENGTH + 2) }}" />
+        <button type="submit" class="text-button" id="save-tags" form="delete-selected-form"
+                formaction="/references/tags">save</button>
+      </div>
+      {{ tag_suggestions(all_tags) }}
     </div>
   </form>
 
@@ -139,6 +157,8 @@
 </div>
 <script src="/static/select.js"></script>
 <script src="/static/all_tags.js"></script>
+<script src="/static/tag_editor.js"></script>
+<script src="/static/add_tags.js"></script>
 <script src="/static/tag_overflow.js"></script>
 <script src="/static/type_choice.js"></script>
 {% else %}

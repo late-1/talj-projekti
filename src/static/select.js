@@ -1,5 +1,6 @@
-// Selecting references on the list for deleting them at once or for a .bib file.
-// The delete and create .bib buttons are disabled (grey) while no reference is
+// Selecting references on the list for deleting them at once, for a .bib file
+// or for adding tags to them.
+// The delete, create .bib and add tags buttons are disabled (grey) while no reference is
 // selected, and the browser asks for a confirmation before deleting.
 // Select all selects every reference, or unselects them when all are selected.
 (function () {
@@ -7,6 +8,8 @@
   const button = document.getElementById("delete-selected");
   const selectAll = document.getElementById("select-all");
   const createBib = document.getElementById("create-bib");
+  const addTags = document.getElementById("add-tags");
+  const saveTags = document.getElementById("save-tags");
   if (!form || !button || !selectAll || !createBib) {
     return;
   }
@@ -27,6 +30,9 @@
   function update() {
     button.disabled = selectedCount() === 0;
     createBib.disabled = selectedCount() === 0;
+    if (addTags) {
+      addTags.disabled = selectedCount() === 0;
+    }
     selectAll.textContent = allSelected() ? "unselect" : "select all";
     // nothing to select when the search found nothing
     selectAll.disabled = checkboxes().length === 0;
@@ -47,8 +53,8 @@
   });
 
   form.addEventListener("submit", (event) => {
-    if (event.submitter === createBib) {
-      // the .bib file is downloaded and the list stays as it is
+    if (event.submitter === createBib || (saveTags && event.submitter === saveTags)) {
+      // the .bib file is downloaded and the list stays as it is; tags are only added
       return;
     }
     const count = selectedCount();

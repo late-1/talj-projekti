@@ -99,6 +99,22 @@ def set_tags(user_id, reference_id, names):
     return True
 
 
+def add_tags_to_references(user_id, reference_ids, names):
+    """
+    Puts the validated tags on every given reference of the user at once;
+    the tags a reference already has are kept. Others' references are skipped.
+    Returns how many references got the tags.
+    """
+    count = 0
+    for reference_id in reference_ids:
+        if _is_own_reference(user_id, reference_id):
+            for name in names:
+                _attach(user_id, reference_id, name)
+            count += 1
+    db.session.commit()
+    return count
+
+
 def add_tag(user_id, reference_id, name):
     """
     Puts a validated tag on a reference of the user.

@@ -390,6 +390,133 @@ def test_all_tags_script_filters_and_closes_the_box_with_escape(client):
     assert "tag-filter" in script
 
 
+# adding tags to the references selected on the list
+
+def add_to_selected(actions, reference_ids, tags, csrf_token=None, back="/references"):
+    token = actions.csrf_token() if csrf_token is None else csrf_token
+    return actions.client.post("/references/tags", data={
+        "reference_id": [str(reference_id) for reference_id in reference_ids],
+        "tags": tags, "back": back, "csrf_token": token,
+    })
+
+
+def tags_by_title(actions):
+    return {reference.title: reference.tags for reference in references(actions)}
+
+
+def message_after(client, response):
+    return html.unescape(text_of(client.get(response.headers["Location"])))
+
+
+def test_list_has_add_tags_between_select_all_and_create_bib(client, actions, three):
+    page = text_of(client.get("/references"))
+    assert page.index('id="select-all"') < page.index('id="add-tags"')
+    assert page.index('id="add-tags"') < page.index('id="create-bib"')
+    # grey until a reference is selected (select.js), and the box is closed
+    assert ('<button type="button" class="button" id="add-tags" aria-expanded="false"\n'
+            in page)
+    button = page[page.index('id="add-tags"'):page.index("add tags</button>")]
+    assert "disabled" in button
+    box = page[page.index('id="add-tags-box"'):]
+    box = box[:box.index("</div>")]
+    assert 'class="reference-box add-tags-box" id="add-tags-box" hidden' in page
+    # the tags go with the form of the selected references, like create .bib
+    assert 'name="tags" id="selected-tags" form="delete-selected-form"' in box
+    assert ('<button type="submit" class="text-button" id="save-tags" form="delete-selected-form"'
+            in box)
+    assert 'formaction="/references/tags">save</button>' in box
+    assert re.findall(r'<option value="([^"]*)"></option>', page) == ["testing", "design", "java"]
+    for script in ["select.js", "tag_editor.js", "add_tags.js"]:
+        assert f'src="/static/{script}"' in page
+
+
+def test_tags_are_added_to_every_selected_reference(client, actions, three):
+    response = add_to_selected(actions, [three["First"].id, three["Third"].id], "Kotlin, testing")
+    assert response.status_code == 302
+    assert response.headers["Location"] == "/references"
+    tags = tags_by_title(actions)
+    # the tags the references had are kept, a tag is on a reference once, and the
+    # tags are in the order of use: kotlin is now on two references and java on one
+    assert tags["First"] == ["testing", "design", "kotlin", "java"]
+    assert tags["Third"] == ["testing", "kotlin"]
+    assert tags["Second"] == ["testing", "design"]
+    assert "Tags added to 2 references" in message_after(client, response)
+
+
+def test_tags_are_added_to_one_reference(client, actions, three):
+    response = add_to_selected(actions, [three["Second"].id], "java")
+    assert tags_by_title(actions)["Second"] == ["testing", "design", "java"]
+    assert "Tags added to 1 reference" in message_after(client, response)
+
+
+def test_adding_tags_returns_to_the_same_search(client, actions, three):
+    response = add_to_selected(actions, [three["First"].id], "x", back="/references?tag=design")
+    assert response.headers["Location"] == "/references?tag=design"
+
+
+@pytest.mark.parametrize("case", [
+    ([], "kotlin", "No references selected"),
+    (["First"], "", "No tags given"),
+    (["First"], " , ", "No tags given"),
+    (["First"], "kotlin, +", '"+" cannot be used as a tag'),
+    (["First"], "x" * (TAG_MAX_LENGTH + 1), "at most"),
+])
+def test_nothing_is_added_when_the_tags_cannot_be_added(client, actions, three, case):
+    selected, tags, message = case
+    before = tags_by_title(actions)
+    response = add_to_selected(actions, [three[title].id for title in selected], tags)
+    assert response.headers["Location"] == "/references"
+    assert message in message_after(client, response)
+    assert tags_by_title(actions) == before
+
+
+def test_nothing_is_added_when_a_reference_would_get_too_many_tags(client, actions, three):
+    add(actions, ", ".join(f"tag{number}" for number in range(TAGS_MAX - 1)), title="Full")
+    full = tags_by_title(actions)["Full"]
+    response = add_to_selected(
+        actions, [three["Third"].id, references(actions)[0].id], "one, two"
+    )
+    assert f"A reference can have at most {TAGS_MAX} tags" in message_after(client, response)
+    # not even to the reference that would have room for them
+    assert tags_by_title(actions)["Third"] == ["testing"]
+    assert tags_by_title(actions)["Full"] == full
+
+
+def test_tags_are_not_added_to_references_of_other_users(client, actions, three):
+    actions.logout()
+    actions.register("matti")
+    add(actions, title="Mine")
+    mine = references(actions)[0].id
+    response = add_to_selected(actions, [three["First"].id, mine], "kotlin")
+    assert "Tags added to 1 reference" in message_after(client, response)
+    assert tags_by_title(actions) == {"Mine": ["kotlin"]}
+    response = add_to_selected(actions, [three["First"].id, 999], "kotlin")
+    assert "No references selected" in message_after(client, response)
+    actions.logout()
+    actions.login("maija")
+    assert tags_by_title(actions)["First"] == ["testing", "design", "java"]
+
+
+def test_adding_tags_to_the_selected_needs_the_csrf_token(client, actions, three):
+    response = add_to_selected(actions, [three["First"].id], "kotlin", csrf_token="wrong")
+    assert response.status_code == 403
+    assert "kotlin" not in tags_in_db()
+
+
+def test_adding_tags_to_the_selected_needs_a_login(client, actions, three):
+    token = actions.csrf_token()
+    actions.logout()
+    response = add_to_selected(actions, [three["First"].id], "kotlin", csrf_token=token)
+    assert response.headers["Location"].startswith("/login")
+    assert "kotlin" not in tags_in_db()
+
+
+def test_add_tags_script_is_served(client):
+    response = client.get("/static/add_tags.js")
+    assert response.status_code == 200
+    assert "Escape" in text_of(response)
+
+
 # the tags box of the BibTeX page
 
 def test_bibtex_page_has_the_tags_button_after_notes(client, actions, three):

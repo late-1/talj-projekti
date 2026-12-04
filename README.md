@@ -36,6 +36,9 @@ Nykyiset ominaisuudet:
   valintaruuduilla (tai kaikki kerralla `select all` -painikkeella) ja
   poistetaan `delete`-painikkeella
 * .bib-tiedoston luominen valituista viitteistä (`create .bib`)
+* tagien lisääminen kerralla kaikkiin valittuihin viitteisiin (`add tags`):
+  tagit kirjoitetaan painikkeen alle aukeavaan laatikkoon kuten
+  lisäyssivulla, ja `save` lisää ne
 * jos täsmälleen sama viite on jo olemassa, sen lisääminen tai tallentaminen
   varmistetaan ensin
 * omat muistiinpanot viitteelle (`notes`): vapaa teksti, joka kirjoitetaan

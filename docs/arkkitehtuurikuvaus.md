@@ -83,8 +83,9 @@ src/
   static/theme_menu.js       yläpalkin theme-valikon sulkeminen
   static/all_tags.js         listauksen all tags -laatikon paikka, tagien suodatus
                              ja sulkeminen
+  static/add_tags.js         add tags -laatikon avaus, paikka ja sulkeminen
   static/select.js           listan valintaruudut: select all / unselect,
-                             create .bib- ja delete-painikkeen tila, varmistus
+                             add tags-, create .bib- ja delete-painikkeen tila, varmistus
   tests/                     pytest-testit
   story_tests/               Robot Framework -testit
   instance/                  SQLite-tiedostot (ei versionhallinnassa)
@@ -247,6 +248,7 @@ tietokanta alustetaan käsin, ks. luku 11.
 | `/references/<id>/tags` | POST | vaaditaan + CSRF | Lisää viitteeseen tagin (`tag`) bibtex-sivun tags-laatikosta, ohjaa takaisin bibtex-sivulle (`#tags-box`) |
 | `/references/<id>/tags/remove` | POST | vaaditaan + CSRF | Poistaa viitteestä tagin (`tag`); tagi poistuu kokonaan, jos se ei ole muissa viitteissä. Ohjaa bibtex-sivulle (`#tags-box`) |
 | `/references/delete` | POST | vaaditaan + CSRF | Poistaa listalla valitut viitteet (`reference_id`, useita), ohjaa listaukseen (`back`) |
+| `/references/tags` | POST | vaaditaan + CSRF | Lisää tagit (`tags`, pilkuilla eroteltuna) kaikkiin listalla valittuihin omiin viitteisiin; viitteiden muut tagit säilyvät. Ei lisää mitään, jos viitteitä ei ole valittu, tageja ei ole, tagi on virheellinen tai jonkin viitteen tagimäärä ylittyisi. Ohjaa listaukseen (`back`) |
 | `/references/bib` | POST | vaaditaan + CSRF | Palauttaa listalla valitut viitteet ladattavana tiedostona `references.bib`; jos mitään ei valittu, ohjaa listaukseen (`back`) |
 | `/reset_db` | GET | – | Vain testitilassa: tyhjentää tietokannan ja istunnon |
 
@@ -501,7 +503,8 @@ viime kädessä tietokannan rajoitteella.
   se toimii ilman JavaScriptiä; laatikko aukeaa `advanced`-painikkeen
   alapuolelle muun sisällön päälle (`position: absolute`) siirtämättä sitä.
   `all_tags.js` päättää laatikon 1rem ennen `select all` -painikkeen vasenta
-  reunaa, joten se ei ole valittujen viitteiden painikkeiden päällä. Paikka
+  reunaa, joten se ei ole valittujen viitteiden painikkeiden eikä `add tags`
+  -laatikon päällä, vaikka molemmat olisivat auki. Paikka
   lasketaan sivun latautuessa, ennen avaamista ja ikkunan koon muuttuessa. Jos
   tilaa jäisi alle 12rem (kapea näyttö), laatikko on koko lomakkeen levyinen
   ja painikkeiden päällä. Silloin, jos laatikon alareuna osuisi sen alla olevan
@@ -718,9 +721,43 @@ viime kädessä tietokannan rajoitteella.
 * Tietokannan rakenne ei muutu, joten klusterin tietokantaa ei tarvitse luoda
   uudelleen (ks. luku 11).
 
+### Tagit valituille viitteille (`/references/tags`)
+
+* `select all`- ja `create .bib` -painikkeen välissä on `add tags`. Se on harmaa
+  ja poissa käytöstä, kun yhtään viitettä ei ole valittu (`select.js`), ja
+  painettuna (laatikko auki) täytetty kuten avoin `advanced`.
+* Painike avaa laatikon (`add_tags.js`), joka on neljän painikkeen levyinen
+  (vasemmanpuoleisimman painikkeen vasemmasta reunasta `delete`-painikkeen
+  oikeaan reunaan) ja pienen marginaalin (0,5rem) päässä niiden alapuolella.
+  Skripti laskee paikan painikkeista, koska `select all` on tekstien levyisen
+  rivin oikeassa reunassa; paikka lasketaan uudelleen ikkunan koon muuttuessa.
+  Yksi rivi tageja mahtuu painikkeiden ja ylimmän viitteen väliin, eikä
+  laatikko leveällä näytöllä peitä viitteiden määrää vasemmassa reunassa.
+  Laatikko on irti sivun virrasta (`position: absolute`), joten useampi rivi
+  kasvattaa sitä ylimmän viitteen päälle siirtämättä sisältöä.
+* Laatikossa on sama tagieditori kuin lisäyslomakkeessa (`tag_editor.js`:
+  tagit laatikkoina `×`:n kanssa, `+`, Enter ja tagiehdotukset) ja oikeassa
+  reunassa ylimmällä rivillä tekstipainike `save`. Editori pitää pilkuilla
+  erotellun piilokentän `tags` ajan tasalla; kenttä ja `save` kuuluvat
+  valittujen viitteiden lomakkeeseen (`form="delete-selected-form"`), ja
+  `formaction` ohjaa sen osoitteeseen `/references/tags` kuten `create .bib`.
+  Kirjoitettu mutta Enterillä lisäämätön tagi lähtee mukaan. Kun laatikko
+  avataan, uuden tagin kenttä on valmiiksi auki ja kohdistettu
+  (`add_tags.js` painaa editorin `+`:aa), joten tagin voi kirjoittaa heti.
+* Laatikko sulkeutuu painikkeesta, Escillä (ensimmäinen Esc sulkee uuden
+  tagin kentän, jos se on auki) ja kun yhtään viitettä ei ole enää valittuna,
+  mutta ei ulkopuolelle klikattaessa.
+* Palvelin lukee valitut viitteet vain käyttäjän omista ja tarkistaa tagit
+  (`util.validate_tags`) sekä sen, ettei minkään viitteen tagimäärä ylitä
+  rajaa. Jos jokin tarkistus ei mene läpi, mitään ei lisätä.
+  `tag_repository.add_tags_to_references` lisää tagit kaikkiin viitteisiin
+  yhdellä commitilla, ja viitteen olemassa olevat tagit säilyvät. Käyttäjä
+  palaa samaan listaan ja hakuun, ja ilmoitus kertoo, moneenko viitteeseen
+  tagit lisättiin.
+
 ### .bib-tiedosto valituista viitteistä (`/references/bib`)
 
-* `select all`- ja `delete`-painikkeen välissä on `create .bib`. Se on harmaa ja
+* `add tags`- ja `delete`-painikkeen välissä on `create .bib`. Se on harmaa ja
   poissa käytöstä, kun yhtään viitettä ei ole valittu (`select.js`).
 * Painike lähettää saman lomakkeen kuin `delete` (valintaruudut, CSRF-tunniste
   ja `back`), mutta `formaction`-attribuutti ohjaa sen osoitteeseen
@@ -866,7 +903,7 @@ Bibtex-sivun lähdeviitelaatikon viite on APA:n kaltaisessa muodossa:
 | `bib_file_test.py` | .bib-tiedosto valituista viitteistä: painike listalla, tiedoston sisältö ja järjestys, lataus (`Content-Disposition`), erikoismerkit, ei muutoksia, ei valintoja, vain omat viitteet, CSRF, kirjautuminen, repositorio |
 | `duplicate_test.py` | Saman viitteen tunnistus (sama tyyppi ja kentät, avaimesta riippumatta; yksi kenttä, tyyppi tai käyttäjä eri; muokattava viite ohitetaan), vahvistusikkuna lisäyksessä ja muokkauksessa, mitään ei tallenneta ennen vahvistusta, arvojen säilyminen, `confirm_duplicate`, ei ikkunaa tavallisesti |
 | `more_types_test.py` | Uusien tyyppien kentät ja pakolliset kentät, validointi, avain ilman kirjoittajaa tai vuotta, BibTeX ja lähdeluettelomuoto jokaiselle tyypille, listaus (toimittaja, n.d., julkaisupaikka), haku uusista kentistä ja tyypeistä, more-valikko lisäys- ja muokkauslomakkeessa sekä haussa |
-| `tags_test.py` | Tagin validointi (pienet kirjaimet, välilyönnit, pilkku, `+`, pituus, enimmäismäärä, toistot), tagit lisäys- ja muokkauslomakkeella, virheet ja arvojen säilyminen, ehdotukset, järjestys käytön mukaan, käyttämättömien tagien poisto (muokkaus, poisto, valittujen poisto, tagin poisto), käyttäjäkohtaisuus, listauksen tagit ilman `+`:aa, tagin listaus (pienet kirjaimet, erikoismerkit, haku tagin sisällä), ei haussa eikä BibTeXissä, `all tags` (paikka, järjestys, kaikki tagit myös haussa, vain omat, ei tageja ei painiketta, ei `+`:aa, suodatuskenttä, `×` ja `no matching tags`), tags-painike ja -laatikko, tagin lisäys ja poisto laatikosta (paluu hakuun, CSRF, kirjautuminen, toisen käyttäjän viite) |
+| `tags_test.py` | Tagin validointi (pienet kirjaimet, välilyönnit, pilkku, `+`, pituus, enimmäismäärä, toistot), tagit lisäys- ja muokkauslomakkeella, virheet ja arvojen säilyminen, ehdotukset, järjestys käytön mukaan, käyttämättömien tagien poisto (muokkaus, poisto, valittujen poisto, tagin poisto), käyttäjäkohtaisuus, listauksen tagit ilman `+`:aa, tagin listaus (pienet kirjaimet, erikoismerkit, haku tagin sisällä), ei haussa eikä BibTeXissä, `all tags` (paikka, järjestys, kaikki tagit myös haussa, vain omat, ei tageja ei painiketta, ei `+`:aa, suodatuskenttä, `×` ja `no matching tags`), tags-painike ja -laatikko, tagin lisäys ja poisto laatikosta (paluu hakuun, CSRF, kirjautuminen, toisen käyttäjän viite) ; tagit valituille viitteille (painike ja laatikko, lisäys kaikkiin valittuihin, olemassa olevat säilyvät, paluu hakuun, ei valintoja, ei tageja, virheellinen tagi, tagiraja, toisen käyttäjän viitteet, CSRF, kirjautuminen) |
 | `theme_test.py` | Teemat ja niiden järjestys, tuntematon teema on light, paluuosoitteen rajaus sovelluksen omiin sivuihin, oletuksena light, valinnan tallennus evästeeseen (HttpOnly, SameSite, vuosi) ja säilyminen, paluu samaan hakuun, ei ohjausta toiselle sivustolle, tuntematon teema 404, toimii ilman kirjautumista, theme-valikko yläpalkissa (paikka, teemat, paluuosoite, valittu merkitty), ei valikkoa kirjautumissivulla, jokaisen tumman teeman värit |
 | `delete_selected_test.py` | Valittujen viitteiden tunnisteiden siivous, listan delete- ja select all -painike, lomake ja valintaruudut, poisto (yksi, useita, kaikki), ilmoitukset, paluu hakuun, back-osoitteen rajaus, ei valintoja, tuntemattomat tunnisteet, CSRF, kirjautuminen, toisen käyttäjän viitteet, repositorio |
 
@@ -975,10 +1012,17 @@ tagin katoaminen viitteen poiston jälkeen sekä `all tags`: teksti samalla
 rivillä kuin `advanced` ja vasen reuna hakukentän ohjetekstin kohdalla (myös
 kapealla näytöllä), laatikko listan päällä sitä siirtämättä ja päättyen ennen
 `select all` -painiketta, kapealla näytöllä koko lomakkeen levyisenä niin,
-etteivät alla olevat painikkeet näy osittain laatikon alta, tagien järjestys,
+etteivät alla olevat painikkeet näy osittain laatikon alta, `all tags` ja
+`add tags` auki yhtä aikaa päällekkäin menemättä, tagien järjestys,
 suodatus (kirjainkoosta riippumatta, `×` vain tekstin kanssa, tyhjennys, `no
 matching tags`, Enter ei hae), sulkeminen Escillä ja painikkeesta mutta ei
 ulkopuolelle klikkaamalla sekä tagin klikkaus.
+Lisäksi `add tags`: paikka `select all`- ja `create .bib` -painikkeen välissä ja
+harmaannus ilman valintoja, laatikko neljän painikkeen levyisenä niiden alla
+ja ylimmän viitteen yläpuolella peittämättä viitteiden määrää, useampi rivi
+viitteen päälle sitä siirtämättä, tagien kirjoitus, poisto ja tallennus
+valittuihin viitteisiin, kenttä valmiiksi auki avattaessa, sulkeminen Escillä ja
+painikkeesta mutta ei ulkopuolelle klikkaamalla sekä kapea näyttö.
 
 `theme.robot` testaa teemat selaimessa: `theme`-valikon paikka `log out`
 -painikkeen vasemmalla puolella ja ulkoasu (ohut kulma), teemat valikossa ja
@@ -1170,6 +1214,10 @@ Keskeiset valinnat koottuna; yksityiskohdat ovat viitatuissa luvuissa.
 * Valituista viitteistä voi ladata .bib-tiedoston (`create .bib`), jonka voi
   liittää LaTeX-dokumenttiin sellaisenaan. Tiedosto luodaan palvelimella samalla
   BibTeX-muotoilulla kuin bibtex-sivulla, eikä sitä tallenneta.
+
+* Valittuihin viitteisiin voi lisätä tageja kerralla (`add tags`). Tagit
+  lisätään vain, jos ne käyvät kaikille valituille viitteille, jotta osa
+  viitteistä ei jää ilman tageja virheen vuoksi.
 
 **Bibtex-sivu**
 

@@ -16,6 +16,15 @@ Documentation  US#54 Tags: the user can add tags to references and list the refe
 ...  4. Clicking a tag in the box lists every reference that has the tag.
 ...  5. The field at the top of the box filters the tags. × empties the field and shows every tag. If no tag matches, "no matching tags" is shown.
 ...  6. The box closes with the button and Esc, but not with a click outside it.
+...
+...  US#88 Tags for the selected references: the user can add tags to every selected reference at once.
+...  Acceptance criteria:
+...  1. Between select all and create .bib there is an add tags button. It is grey while no reference is selected.
+...  2. The button opens a box as wide as the four buttons a little below them, on top of the list without moving it. The field of a new tag is open and ready for writing.
+...  3. Tags are written in the box as on the add page, and save adds them to every selected reference. The earlier tags of the references stay.
+...  4. If a tag is not valid, no tag is given or a reference would get too many tags, nothing is added and an error is shown.
+...  5. After saving, the list returns to the same search.
+...  6. The box closes with the button and Esc, and when no reference is selected anymore, but not with a click outside it.
 Resource  resource.robot
 Library   Collections
 Suite Setup      Open And Configure Browser
@@ -141,6 +150,35 @@ Open All Tags
     Go To  ${HOME_URL}/references
     Click  id=all-tags >> summary
     Get Element States  id=all-tags-box  contains  visible
+    # the field gets the focus on the toggle event, a moment after the click;
+    # the keys pressed before it would go to the button (Enter closes the box)
+    Get Element States  id=tag-filter  contains  focused
+
+Select Reference
+    [Arguments]  ${index}
+    Check Checkbox  .reference-select >> nth=${index}
+
+Add Tag In The Add Tags Box
+    [Arguments]  ${tag}
+    # the field is open when the box opens; after a tag, + opens it again
+    ${states}=  Get Element States  id=add-selected-tag
+    IF  'visible' in $states
+        Click  id=add-selected-tag
+    END
+    Type Text  id=new-selected-tag  ${tag}
+    Keyboard Key  press  Enter
+
+Add Tags Box Should Be Below The Buttons
+    # as wide as select all, add tags, create .bib and delete, a little below them
+    ${place}=  Evaluate JavaScript  id=add-tags-box
+    ...  (box) => { const rects = ["select-all", "add-tags", "create-bib", "delete-selected"]
+    ...  .map((id) => document.getElementById(id).getBoundingClientRect());
+    ...  const rect = box.getBoundingClientRect();
+    ...  return {left: rect.left - Math.min(...rects.map((r) => r.left)),
+    ...  right: rect.right - Math.max(...rects.map((r) => r.right)),
+    ...  gap: rect.top - Math.max(...rects.map((r) => r.bottom))}; }
+    Should Be True  abs(${place}[left]) < 0.5 and abs(${place}[right]) < 0.5
+    Should Be True  4 <= ${place}[gap] <= 12
 
 Add References With Tags
     Add Article With Tags  Clean Code  testing  agile  java
@@ -312,7 +350,8 @@ List has no plus
     Add Article With Tags  Clean Code  testing
     Add Article With Tags  No Tags
     Go To  ${HOME_URL}/references
-    Get Element Count  .reference-list >> .tag-add  ==  0
+    # the + of the list is only in the add tags box, not with the tags of the references
+    Get Element Count  .reference-item >> .tag-add  ==  0
     Get Element Count  .reference-item >> nth=0 >> .reference-tags  ==  0
 
 Clicking a tag lists the references that have it
@@ -504,6 +543,23 @@ Buttons below all tags do not show partly under the box
     Should Be True  ${select}[y] + ${select}[height] <= ${box}[y] + ${box}[height] + 0.5
     [Teardown]  Set Viewport Size  1280  720
 
+All tags and add tags open at the same time are not on top of each other
+    Add Article With Tags  Many Tags  @{MANY_TAGS}
+    Add References With Tags
+    Go To  ${HOME_URL}/references
+    Select Reference  0
+    Click  id=add-tags
+    Click  id=all-tags >> summary
+    Get Element States  id=add-tags-box  contains  visible
+    Get Element States  id=all-tags-box  contains  visible
+    Wait Until Keyword Succeeds  2s  0.1s  All Tags Box Should End Before Select All
+    ${all}=  Get BoundingBox  id=all-tags-box
+    ${add}=  Get BoundingBox  id=add-tags-box
+    # the box of many tags reaches below the buttons, beside the add tags box
+    Should Be True  ${all}[y] + ${all}[height] > ${add}[y]
+    ${gap}=  Evaluate  ${add}[x] - (${all}[x] + ${all}[width])
+    Should Be True  12 <= ${gap} <= 20
+
 The field of all tags filters the tags
     Open All Tags
     # the field is at the top, ready for writing, and has no × while it is empty
@@ -553,3 +609,135 @@ Enter in the field of all tags does not search
     Get Url  ==  ${HOME_URL}/references
     Get Element States  id=all-tags-box  contains  visible
     Visible Tags In All Tags Should Be  java
+
+Add tags is between select all and create .bib and grey without a selection
+    Add References With Tags
+    Go To  ${HOME_URL}/references
+    ${select}=  Get BoundingBox  id=select-all
+    ${add}=  Get BoundingBox  id=add-tags
+    ${bib}=  Get BoundingBox  id=create-bib
+    Should Be True  ${select}[x] + ${select}[width] < ${add}[x]
+    Should Be True  ${add}[x] + ${add}[width] < ${bib}[x]
+    Should Be True  abs(${select}[y] - ${add}[y]) < 0.5 and abs(${add}[y] - ${bib}[y]) < 0.5
+    Get Text  id=add-tags  ==  add tags
+    # grey like delete while nothing is selected
+    Get Element States  id=add-tags  contains  disabled
+    ${grey}=  Get Style  id=delete-selected  color
+    Get Style  id=add-tags  color  ==  ${grey}
+    Select Reference  0
+    Get Element States  id=add-tags  contains  enabled
+    Uncheck Checkbox  .reference-select >> nth=0
+    Get Element States  id=add-tags  contains  disabled
+
+Add tags box is as wide as the buttons and fits above the first reference
+    Add References With Tags
+    Go To  ${HOME_URL}/references
+    Select Reference  0
+    Click  id=add-tags
+    Get Element States  id=add-tags-box  contains  visible
+    Get Attribute  id=add-tags  aria-expanded  ==  true
+    # the field of a new tag is open and ready for writing
+    Get Element States  id=new-selected-tag  contains  visible  focused
+    Get Element States  id=add-selected-tag  contains  hidden
+    Add Tags Box Should Be Below The Buttons
+    # one row leaves a margin to the first reference and does not cover the number of references
+    ${box}=  Get BoundingBox  id=add-tags-box
+    ${first}=  Get BoundingBox  .reference-item >> nth=0
+    Should Be True  4 <= ${first}[y] - ${box}[y] - ${box}[height] <= 16
+    ${count}=  Evaluate JavaScript  .reference-count
+    ...  (count) => { const range = document.createRange(); range.selectNodeContents(count);
+    ...  return range.getBoundingClientRect().right; }
+    Should Be True  ${count} < ${box}[x]
+    # the field and save are on the same row, save on the right
+    ${plus}=  Get BoundingBox  id=new-selected-tag-box
+    ${save}=  Get BoundingBox  id=save-tags
+    Should Be True  abs(${plus}[y] - ${save}[y]) < 1
+    Should Be True  abs(${box}[x] + ${box}[width] - ${save}[x] - ${save}[width]) < 20
+
+Many tags make the add tags box grow over the first reference without moving it
+    Add References With Tags
+    Go To  ${HOME_URL}/references
+    ${before}=  Get BoundingBox  .reference-item >> nth=0
+    Select Reference  0
+    Click  id=add-tags
+    ${top}=  Get BoundingBox  id=add-tags-box
+    FOR  ${tag}  IN  @{MANY_TAGS}
+        Add Tag In The Add Tags Box  ${tag}
+    END
+    ${box}=  Get BoundingBox  id=add-tags-box
+    Should Be Equal  ${box}[y]  ${top}[y]
+    Should Be True  ${box}[y] + ${box}[height] > ${before}[y] + 20
+    ${after}=  Get BoundingBox  .reference-item >> nth=0
+    Should Be Equal  ${before}  ${after}
+    ${on_top}=  Evaluate JavaScript  id=add-tags-box
+    ...  (box) => { const rect = box.getBoundingClientRect();
+    ...  return box.contains(document.elementFromPoint(rect.left + 5, rect.bottom - 5)); }
+    Should Be True  ${on_top}
+
+Tags written in the add tags box are added to the selected references
+    Add References With Tags
+    Go To  ${HOME_URL}/references
+    Select Reference  0
+    Select Reference  1
+    Click  id=add-tags
+    Add Tag In The Add Tags Box  Kotlin
+    Add Tag In The Add Tags Box  wrong
+    # × takes a tag away without closing the box
+    Click  id=selected-tag-editor >> .tag-name-box >> nth=1 >> .tag-remove
+    Get Element States  id=add-tags-box  contains  visible
+    Get Element Count  id=selected-tag-editor >> .tag-name-box  ==  1
+    Get Text  id=selected-tag-editor >> .tag-name-box  *=  kotlin
+    # a tag that is written but not added with Enter is saved too
+    Click  id=add-selected-tag
+    Get Element States  id=new-selected-tag  contains  focused
+    Type Text  id=new-selected-tag  scala
+    Click  id=save-tags
+    Get Text  .flash  ==  Tags added to 2 references
+    ${first}=  Visible Tags On The List  0
+    ${second}=  Visible Tags On The List  1
+    ${third}=  Visible Tags On The List  2
+    List Should Contain Value  ${first}  kotlin
+    List Should Contain Value  ${first}  scala
+    List Should Contain Value  ${second}  kotlin
+    List Should Contain Value  ${second}  scala
+    List Should Not Contain Value  ${third}  kotlin
+    # nothing is selected after saving
+    Get Element States  id=add-tags  contains  disabled
+
+Escape and the button close the add tags box but a click outside does not
+    Add References With Tags
+    Go To  ${HOME_URL}/references
+    Select Reference  0
+    Click  id=add-tags
+    # Esc first closes the field of a new tag, which is open at first, then the box
+    Get Element States  id=new-selected-tag  contains  focused
+    Keyboard Key  press  Escape
+    Get Element States  id=add-selected-tag  contains  visible
+    Get Element States  id=add-tags-box  contains  visible
+    Keyboard Key  press  Escape
+    Get Element States  id=add-tags-box  contains  hidden
+    Get Attribute  id=add-tags  aria-expanded  ==  false
+    Click  id=add-tags
+    Get Element States  id=new-selected-tag  contains  visible  focused
+    Click With Options  .reference-count  left  position_x=5  position_y=5
+    Get Element States  id=add-tags-box  contains  visible
+    Click  id=query
+    Get Element States  id=add-tags-box  contains  visible
+    # the button closes the box, and the field that was left open is ready for writing again
+    Click  id=add-tags
+    Get Element States  id=add-tags-box  contains  hidden
+    Get Attribute  id=add-tags  aria-expanded  ==  false
+    Click  id=add-tags
+    Get Element States  id=new-selected-tag  contains  visible  focused
+
+Add tags box is below the buttons on a narrow screen
+    Add References With Tags
+    Set Viewport Size  360  740
+    Go To  ${HOME_URL}/references
+    Select Reference  0
+    Click  id=add-tags
+    Add Tags Box Should Be Below The Buttons
+    ${box}=  Get BoundingBox  id=add-tags-box
+    ${first}=  Get BoundingBox  .reference-item >> nth=0
+    Should Be True  ${box}[y] + ${box}[height] < ${first}[y]
+    [Teardown]  Set Viewport Size  1280  720

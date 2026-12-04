@@ -2,7 +2,7 @@
 // not. Without JavaScript the box still opens and closes from the button.
 //
 // The box ends a little before select all, so that it is never on top of the
-// buttons of the selected references or of what opens below them. When
+// buttons of the selected references or of the add tags box below them. When
 // there is not enough room on the left of select all (a narrow screen), the
 // box is as wide as the form and on top of the buttons below it. Then, when
 // its lower side would cut a button so that the edge of the button shows
