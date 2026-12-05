@@ -26,6 +26,19 @@
     });
   }
 
+  // Enter in the DOI or link field of the add page fetches the details
+  // instead of adding the reference
+  const query = document.getElementById("doi_query");
+  const autofill = document.getElementById("autofill");
+  if (query && autofill) {
+    query.addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        autofill.click();
+      }
+    });
+  }
+
   form.querySelectorAll('input[name="entry_type"]').forEach(function (radio) {
     radio.addEventListener("change", showFields);
   });

@@ -83,7 +83,8 @@ def test_add_form_has_the_notes_field_last(client, logged_in):
     assert '<label for="notes">notes (optional)</label>' in page
     assert re.search(r'<textarea name="notes" id="notes" rows="6"\s+maxlength="5000">', page)
     assert "Only for you, not included in BibTeX." in page
-    assert page.index('id="cite_key"') < page.index('id="notes"') < page.index('type="submit"')
+    add = page.index('type="submit" value="add reference"')
+    assert page.index('id="cite_key"') < page.index('id="notes"') < add
 
 
 @pytest.mark.parametrize("entry_type,fields", [

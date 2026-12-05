@@ -305,6 +305,23 @@ input[type="submit"]:hover,
   display: none;
 }
 
+/* the DOI or link on top of the add form, with autofill next to it */
+
+.doi-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.doi-row input[type="text"] {
+  flex: 1;
+  min-width: 0;
+}
+
+.form .doi-query-field {
+  margin-bottom: 2rem;
+}
+
 /* choosing the reference type */
 
 .type-choice {

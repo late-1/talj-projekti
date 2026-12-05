@@ -13,6 +13,9 @@
 - Viitteen sivun `apa`-painikkeen tilalla on `cite`, joka näyttää viitteen
   tyyleillä APA, Chicago, Harvard, IEEE ja MLA, kukin kopioitavissa
   `copy`-painikkeella. APA-viitteessä etunimistä näytetään nimikirjaimet
+- Viitteen tietojen täyttö DOI:lla: lisäyssivun ylimpään kenttään annetaan
+  DOI tai doi.org- tai ACM-linkki, ja `autofill` hakee doi.org:sta viitteen
+  tyypin ja kentät lomakkeelle tarkistettaviksi
 
 ### Laadunvarmistus
 

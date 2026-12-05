@@ -1,0 +1,28 @@
+{
+  "type": "book",
+  "DOI": "10.1007/978-1-4842-0076-6",
+  "title": "Pro Git",
+  "author": [
+    {
+      "given": "Scott",
+      "family": "Chacon"
+    },
+    {
+      "given": "Ben",
+      "family": "Straub"
+    }
+  ],
+  "issued": {
+    "date-parts": [
+      [
+        2014
+      ]
+    ]
+  },
+  "publisher": "Apress",
+  "publisher-location": "Berkeley, CA",
+  "ISBN": [
+    "9781484200773",
+    "9781484200766"
+  ]
+}

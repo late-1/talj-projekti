@@ -53,6 +53,7 @@ src/
                              UserInputError
   reference_types.py         viitetyypit ja niiden kentät (yksi totuuden lähde)
   bibtex.py                  viitteen muotoilu BibTeX-muotoon
+  doi_lookup.py              viitteen tietojen haku DOI:lla (doi.org)
   citation/                  viitteen muotoilu lähdeluettelon muotoon:
                              common.py ja names.py (yhteiset osat ja nimet),
                              apa.py, chicago.py, harvard.py, ieee.py ja mla.py
@@ -75,7 +76,8 @@ src/
     duplicate_dialog.html    vahvistusikkuna saman viitteen lisäämiselle tai tallentamiselle
     tags.html                tagin linkki ja tagiehdotukset (makrot)
   static/main.css            tyylit
-  static/reference_form.js   lomakkeen kenttien vaihto viitetyypin mukaan
+  static/reference_form.js   lomakkeen kenttien vaihto viitetyypin mukaan,
+                             Enter lisäyssivun DOI- tai linkkikentässä
   static/type_choice.js      more-valikon sulkeminen ja valitun tyypin nimi
   static/copy.js             copy-painike (leikepöytä)
   static/reference_boxes.js  bibtex-, cite-, notes- ja tags-painikkeet bibtex-sivulla
@@ -89,6 +91,7 @@ src/
   static/select.js           listan valintaruudut: select all / unselect,
                              add tags-, create .bib- ja delete-painikkeen tila, varmistus
   tests/                     pytest-testit
+  tests/doi_fixtures/        doi.org:n vastaukset testeille (CSL JSON)
   story_tests/               Robot Framework -testit
   instance/                  SQLite-tiedostot (ei versionhallinnassa)
 ```
@@ -107,7 +110,7 @@ Asetukset luetaan ympäristömuuttujista; `config.py` lataa lisäksi projektin j
 | --- | --- | --- |
 | `DATABASE_URL` | SQLAlchemy-osoite, esim. `sqlite:///database.db` | pakollinen |
 | `SECRET_KEY` | Flaskin istuntojen allekirjoitusavain | pakollinen |
-| `TEST_ENV` | `true` = testitila: `/reset_db`-reitti käytössä | ei asetettu |
+| `TEST_ENV` | `true` = testitila: `/reset_db`-reitti käytössä, DOI-haku lukee vastaukset tiedostoista `src/tests/doi_fixtures/` eikä doi.org:sta | ei asetettu |
 | `DEBUG` | `true` = Flaskin debug-tila päällä | ei asetettu (debug pois) |
 | `HOST` | kuunneltava osoite | `127.0.0.1` |
 | `PORT` | portti | `5001` |
@@ -240,7 +243,7 @@ tietokanta alustetaan käsin, ks. luku 11.
 | `/logout` | GET | – | Tyhjentää istunnon, ohjaa `/login` |
 | `/theme/<light\|dark\|purple\|blue\|green>` | GET | – | Tallentaa värityksen evästeeseen `theme` ja palaa sivulle `next` (vain sovelluksen omat osoitteet, `util.local_url`) |
 | `/add` | GET | vaaditaan | Viitteen lisäyslomake; `?type=book` valitsee tyypin valmiiksi |
-| `/add` | POST | vaaditaan + CSRF | Validoi ja tallentaa viitteen, ohjaa `/add?type=<tyyppi>` |
+| `/add` | POST | vaaditaan + CSRF | Validoi ja tallentaa viitteen, ohjaa `/add?type=<tyyppi>`. `autofill`-painikkeella (`autofill=yes`) ei tallenna, vaan näyttää lomakkeen täytettynä kentän `doi_query` (DOI tai linkki) tiedoilla |
 | `/references` | GET | vaaditaan | Omien viitteiden listaus, uusin ensin. Hakuparametrit: `query`, `author`, `title`, `venue`, `key`, `year_from`, `year_to`, `type` sekä `tag` (klikatun tagin viitteet). Tyhjät ja tuntemattomat parametrit pudotetaan osoitteesta uudelleenohjauksella |
 | `/references/<id>` | GET | vaaditaan | Bibtex-sivu; `?back=<osoite>` kertoo, mihin back-painike palaa. Toisen käyttäjän tai olematon viite → 404 |
 | `/references/<id>/edit` | GET | vaaditaan | Bibtex-sivu, jossa on painikerivin alla vain muokkauslomake |
@@ -383,6 +386,47 @@ viime kädessä tietokannan rajoitteella.
   arvojen kanssa.
 * Jos käyttäjällä on jo samanlainen viite, se kysytään ennen tallennusta (ks.
   Saman viitteen tunnistus).
+
+### Täyttö DOI:lla (`doi_lookup`)
+
+* Lisäyssivun ylimpänä, otsikon alla, on kenttä `DOI or link` (`doi_query`)
+  ja sen vieressä `autofill`. Kenttä on vain hakua varten, eikä sitä
+  tallenneta. Viitteen oma DOI-kenttä on muiden kenttien joukossa niillä
+  tyypeillä, joilla se on (`article`, `inproceedings`, `conference`), ja
+  `autofill` täyttää siihen pelkän DOI:n myös linkistä haettaessa.
+* `autofill` on viitelomakkeen lähetyspainike (`name="autofill"`,
+  `formnovalidate`), joten se toimii ilman JavaScriptiä ja lähettää myös
+  avaimen, tagit, muistiinpanot ja haetun DOI:n tai linkin, jotka säilyvät.
+  Lomakkeen alussa on piilotettu tyhjä lähetyspainike: selain lähettää
+  Enterin lomakkeen ensimmäiselle lähetyspainikkeelle, ja ilman sitä Enter
+  missä tahansa kentässä tekisi täytön eikä lisäystä. Hakukentässä
+  `reference_form.js` ohjaa Enterin `autofill`-painikkeelle.
+* `doi_lookup.parse_doi` poimii tunnisteen (`10.<numerot>/<loput>`) pelkästä DOI:sta,
+  muodosta `doi:…` sekä doi.org- ja ACM-linkeistä (myös `%2F`, kysely- ja
+  ankkuriosa sekä lopun välimerkki).
+* `doi_lookup.fetch` hakee tiedot osoitteesta `https://doi.org/<doi>` otsakkeella
+  `Accept: application/vnd.citationstyles.csl+json` (`requests`, aikakatkaisu
+  10 s). doi.org välittää pyynnön DOI:n rekisterille (Crossref, DataCite ym.),
+  ja kaikki vastaavat samassa CSL JSON -muodossa, joten yksi muunnos riittää.
+* `doi_lookup.to_reference` valitsee tyypin: `journal-article` → `article`,
+  `proceedings-article` → `inproceedings`, `book`/`monograph` → `book`,
+  `book-chapter` → `incollection`, `report` → `techreport`, `dissertation` →
+  `phdthesis`, `proceedings` → `proceedings`, muut → `misc`. Tekijät ja
+  toimittajat kirjoitetaan BibTeXin muotoon `von Suku, Jr, Etu` ja
+  organisaatiot aaltosulkeisiin; otsikosta poistetaan HTML-tagit ja siihen
+  liitetään alaotsikko. Vuosi otetaan julkaisupäivästä. Vain valitun tyypin
+  kentät täytetään, joten DOI-kenttä täyttyy vain sen tyypeillä ja tyhjenee
+  muilla; `misc` saa DOI-osoitteen `url`-kenttään.
+* Täyttö korvaa tyypin ja viitteen kentät (myös DOI-kentän); avain, tagit,
+  muistiinpanot ja haettu DOI tai linkki säilyvät. Mitään ei tallenneta: käyttäjä tarkistaa tiedot ja painaa
+  `add reference`.
+* Virheet näytetään ilmoituksena, ja lomake jää ennalleen: tyhjä kenttä, "Not
+  a DOI", tuntematon DOI (404), rekisteri ilman CSL JSON -tietoja sekä
+  epäonnistunut haku (yhteysvirhe, aikakatkaisu tai muu tila).
+* Testitilassa (`TEST_ENV=true`) vastaukset luetaan tiedostoista
+  `src/tests/doi_fixtures/<doi, / → _>.json`, joten testit eivät tarvitse
+  verkkoa. Tiedosto `10.0000_unreachable.json` jäljittelee epäonnistunutta
+  hakua.
 
 ### Muistiinpanot
 
@@ -948,6 +992,7 @@ APA:n muodot tyypeittäin:
 | `references_test.py` | Listaus (sisältö, järjestys, vain omat viitteet, escapointi), bibtex-sivu (sisältö, painikkeiden järjestys, laatikoiden järjestys, lähdeviite- ja kenttälaatikko sekä niiden escapointi, cite-laatikon tyylit nimineen ja `copy`-painikkeineen, 404 toisen käyttäjän viitteelle), back-osoitteen rajaus |
 | `notes_test.py` | Muistiinpanojen validointi (rivinvaihdot, tyhjä, pituusraja), lomakkeen kenttä, tallennus kaikilla tyypeillä, arvon säilyminen virheessä, muokkaus ja poisto, ei vaikuta saman viitteen tunnistukseen eikä hakuun, ei BibTeXissä, lähdeviitteessä eikä .bib-tiedostossa, bibtex-sivun painikkeet ja laatikot (järjestys, oletuksena kiinni, toiminta ilman JavaScriptiä), muistiinpanojen tallennus laatikosta (save ja undo, vain muistiinpanot muuttuvat, tyhjennys, paluu hakuun, pituusraja, CSRF, kirjautuminen, toisen käyttäjän viite) |
 | `edit_reference_test.py` | Bibtex-sivun edit- ja delete-painikkeet, muokkauslomake (nykyiset arvot, sijainti, ei muuta lomakkeen alla, back-osoitteen säilyminen), tallennus (lomake pysyy auki, `saved` kerran `cancel`-painikkeen oikealla puolella, ei epäonnistuneessa tallennuksessa; kentät, tyypin vaihto, avaimen vaihto ja uudelleengenerointi, virhetilanteet), poisto, kirjautumis- ja CSRF-vaatimus, toisen käyttäjän viitteet |
+| `doi_test.py` | DOI:n poiminta eri muodoista ja virheelliset syötteet, tyyppien muunnos, kentät tyypeittäin, nimet (von, Jr, organisaatiot), otsikko ja alaotsikko, vuosi, doi.org-pyyntö ja sen virheet (404, muu tila, ei JSONia, yhteysvirhe, aikakatkaisu), testitiedostot; DOI-kenttä vain tyypeillä, joilla se on; lisäyssivun DOI- tai linkkikenttä ja `autofill` (paikka, pituusraja, ensimmäinen lähetyspainike lisää, DOI-kenttä muiden joukossa, muokkauslomake ennallaan), täyttö (tyyppi, kentät, linkistä pelkkä DOI DOI-kenttään, more-tyyppi, avain, tagit, muistiinpanot ja linkki säilyvät, vanhat kentät ja DOI tyhjenevät, virheet jättävät lomakkeen ennalleen, ei tallenna, CSRF, kirjautuminen), hakukenttää ei tallenneta |
 | `add_reference_test.py` | Lisäysreitti: lomake, kaikki kolme tyyppiä, virhetilanteet, arvojen säilyminen ja escapointi, kirjautumis- ja CSRF-vaatimus |
 | `search_test.py` | Hakusanojen pilkkominen, haku jokaisesta kentästä, kirjainkoko ja ääkköset, usea sana, erikoismerkit, vain omat viitteet, listaussivun hakulomake ja tulokset, paluu hakuun |
 | `advanced_search_test.py` | Hakuparametrien siivous ja validointi, jokainen suodatin erikseen ja yhdessä, ero perushakuun, erikoismerkit, vain omat viitteet, listaussivun advanced-osio (auki/kiinni, arvojen säilyminen), osoitteen siistiminen, virheelliset arvot, paluu hakuun |
@@ -981,6 +1026,13 @@ uloskirjautuminen sekä yläpalkin linkit ja alleviivaus. Yhteiset avainsanat ov
 mukaan, "(optional)"-merkinnät, kaikkien kolmen tyypin lisääminen, oma ja
 generoitu avain, käytössä oleva avain, selaimen pakollisuus- ja
 vuosilukutarkistukset sekä se, etteivät piilotetut kentät estä lähetystä.
+
+`doi.robot` testaa täytön DOI:lla selaimessa (hyväksymisehdot tiedoston
+alussa): DOI- tai linkkikentän ja `autofill`-painikkeen paikka sekä
+DOI-kenttä muiden kenttien joukossa, artikkelin täyttö ACM-linkistä,
+more-valikon tyyppi, Enter hakukentässä, täytetyn viitteen lisäys Enterillä
+muussa kentässä, ei tallennusta, avaimen ja muistiinpanojen säilyminen,
+virheilmoitukset, kirja ilman DOI-kenttää sekä kapea näyttö. Vastaukset tulevat testitiedostoista.
 
 `references.robot` testaa listauksen ja bibtex-sivun: tyhjä lista, järjestys,
 laatikon reunus, laatikon klikkaus, copy-painike (leikepöydän sisältö luetaan
@@ -1216,6 +1268,11 @@ Keskeiset valinnat koottuna; yksityiskohdat ovat viitatuissa luvuissa.
   jälkeen. Viite on sama, kun tyyppi ja kaikki kentät ovat samat avaimesta
   riippumatta; tarkistus tehdään palvelimella, jotta se koskee kaikkia
   tallennuksia.
+* Täyttö DOI:lla hakee tiedot doi.org:sta CSL JSON -muodossa, koska se toimii
+  kaikkien DOI-rekisterien kanssa ilman avaimia; ACM-linkistä riittää poimia
+  DOI. Täyttö vain esitäyttää lomakkeen, jotta käyttäjä voi tarkistaa tiedot.
+  Haku tehdään palvelimella lomakkeen lähetyksenä, joten se toimii ilman
+  JavaScriptiä ja testit voivat käyttää tiedostoja verkon sijaan.
 
 * Tuettuja ovat kaikki BibTeXin 14 vakiotyyppiä; lomakkeen kentät vaihtuvat
   valitun tyypin mukaan. Yleisimmät (`article`, `book`, `inproceedings`) ovat
@@ -1297,6 +1354,9 @@ Keskeiset valinnat koottuna; yksityiskohdat ovat viitatuissa luvuissa.
 
 **Ympäristö**
 
+* DOI-haku on sovelluksen ainoa yhteys ulkopuoliseen palveluun (doi.org), ja
+  se tehdään palvelimelta `requests`-kirjastolla myös klusterilla. Jos haku
+  epäonnistuu, käyttäjä saa ilmoituksen, eikä muu sovellus riipu siitä.
 * Flaskin debug-tila on oletuksena pois ja otetaan käyttöön erikseen
   muuttujalla `DEBUG=true` (`run.sh` tekee sen paikallisesti). Debug-tila ei saa
   olla päällä julkisessa osoitteessa, koska se näyttää virhetilanteessa

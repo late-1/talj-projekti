@@ -1,0 +1,26 @@
+{
+  "type": "book-chapter",
+  "DOI": "10.1007/978-3-540-24853-8_4",
+  "title": "Generative Acceptance Testing for Difficult-to-Test Software",
+  "container-title": "Lecture Notes in Computer Science",
+  "author": [
+    {
+      "given": "Jennitta",
+      "family": "Andrea"
+    }
+  ],
+  "issued": {
+    "date-parts": [
+      [
+        2004
+      ]
+    ]
+  },
+  "page": "29-37",
+  "publisher": "Springer Berlin Heidelberg",
+  "publisher-location": "Berlin, Heidelberg",
+  "ISBN": [
+    "9783540221371",
+    "9783540248538"
+  ]
+}

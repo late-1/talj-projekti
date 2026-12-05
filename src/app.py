@@ -8,6 +8,7 @@ from flask import (
 
 import bibtex
 import citation
+import doi_lookup
 import reference_types
 import util
 from config import app, test_env
@@ -153,6 +154,27 @@ def render_add_form(entry_type, values, cite_key, duplicate=None):
     )
 
 
+def autofill_add_form():
+    """
+    The add form filled in with the details found with the DOI or link. The
+    type and the fields of the reference are replaced; the key, tags, notes
+    and the DOI or link itself stay.
+    """
+    cite_key = request.form.get("cite_key", "").strip()
+    entry_type = request.form.get("entry_type", "")
+    if entry_type not in reference_types.ENTRY_TYPES:
+        entry_type = reference_types.DEFAULT_ENTRY_TYPE
+    try:
+        entry_type, fields = doi_lookup.lookup(request.form.get("doi_query"))
+    except UserInputError as error:
+        flash(str(error))
+        return render_add_form(entry_type, request.form, cite_key)
+    values = {name: request.form.get(name, "") for name in ["tags", "notes", "doi_query"]}
+    values.update(fields)
+    flash("Details filled in from the DOI. Check them before adding.", "notice")
+    return render_add_form(entry_type, values, cite_key)
+
+
 @app.route("/add", methods=["GET", "POST"])
 @login_required
 def add_reference():
@@ -163,6 +185,9 @@ def add_reference():
         return render_add_form(entry_type, {}, "")
 
     check_csrf()
+
+    if request.form.get("autofill"):
+        return autofill_add_form()
 
     entry_type = request.form.get("entry_type", "")
     cite_key = request.form.get("cite_key", "").strip()

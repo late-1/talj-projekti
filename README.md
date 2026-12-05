@@ -22,6 +22,9 @@ Nykyiset ominaisuudet:
   vakiotyypit (`booklet`, `conference`, `inbook`, `incollection`, `manual`,
   `mastersthesis`, `misc`, `phdthesis`, `proceedings`, `techreport`,
   `unpublished`) niiden omine kenttineen
+* viitteen tietojen täyttö DOI:lla: lisäyssivun ylimpään kenttään annetaan
+  DOI tai doi.org- tai ACM-linkki, ja `autofill` hakee doi.org:sta viitteen
+  tyypin ja kentät (myös DOI:n) lomakkeelle tarkistettaviksi
 * viiteavain (`\cite{avain}`) luodaan automaattisesti kirjoittajan ja vuoden
   perusteella (ilman kirjoittajaa toimittajasta tai otsikon ensimmäisestä
   sanasta), tai sen voi antaa itse

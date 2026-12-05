@@ -1,0 +1,24 @@
+{
+  "type": "journal-article",
+  "DOI": "10.1145/361598.361623",
+  "title": "On the criteria to be used in decomposing systems into modules",
+  "container-title": "Communications of the ACM",
+  "author": [
+    {
+      "given": "D. L.",
+      "family": "Parnas"
+    }
+  ],
+  "issued": {
+    "date-parts": [
+      [
+        1972,
+        12
+      ]
+    ]
+  },
+  "page": "1053-1058",
+  "volume": "15",
+  "issue": "12",
+  "publisher": "Association for Computing Machinery (ACM)"
+}

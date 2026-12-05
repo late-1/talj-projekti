@@ -6,6 +6,28 @@
 <div class="narrow add-reference">
   <h1>add reference</h1>
   <form action="/add" method="post" class="form" id="reference-form">
+    {#
+      Enter in a field adds the reference: a form sends Enter to its first
+      submit button, and autofill comes before add reference
+    #}
+    <button type="submit" class="default-submit" hidden tabindex="-1" aria-hidden="true"></button>
+
+    {#
+      A DOI or a link for autofill, which fetches the type and the fields of
+      the reference with it. It is not saved: the DOI of the reference is in
+      the DOI field among the other fields.
+    #}
+    <p class="doi-query-field long">
+      <label for="doi_query">DOI or link</label>
+      <span class="doi-row">
+        <input type="text" name="doi_query" id="doi_query" value="{{ values.get('doi_query', '') }}"
+               maxlength="{{ limits.DOI_QUERY_MAX_LENGTH }}" />
+        <button type="submit" class="button" name="autofill" value="yes" id="autofill" formnovalidate>autofill</button>
+      </span>
+      <span class="muted hint">For example 10.1145/2380552.2380613 or a doi.org or ACM link.
+        autofill fills in the type and the fields.</span>
+    </p>
+
     {% include "reference_fields.html" %}
 
     <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}" />

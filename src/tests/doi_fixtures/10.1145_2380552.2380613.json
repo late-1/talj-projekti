@@ -1,0 +1,33 @@
+{
+  "type": "proceedings-article",
+  "DOI": "10.1145/2380552.2380613",
+  "title": "Three years of design-based research to reform a software engineering curriculum",
+  "container-title": "Proceedings of the 13th annual conference on Information technology education",
+  "author": [
+    {
+      "given": "Matti",
+      "family": "Luukkainen"
+    },
+    {
+      "given": "Arto",
+      "family": "Vihavainen"
+    },
+    {
+      "given": "Thomas",
+      "family": "Vikberg"
+    }
+  ],
+  "issued": {
+    "date-parts": [
+      [
+        2012,
+        10,
+        11
+      ]
+    ]
+  },
+  "page": "209-214",
+  "publisher": "ACM",
+  "publisher-location": "New York, NY, USA",
+  "event": "SIGITE ' 12: ACM Special Interest Group for Information Technology Education Conference"
+}
