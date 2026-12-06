@@ -58,7 +58,10 @@ Nykyiset ominaisuudet:
   BibTeX, viite lähdeluettelon muodossa tyyleillä APA, Chicago, Harvard,
   IEEE ja MLA (kukin kopioitavissa `copy`-painikkeella), muistiinpanot tai
   tagit
-* väritykset: valitaan yläpalkin `theme`-valikosta (`dark`, `light`,
+* profiilisivu (yläpalkin `profile`): käyttäjätunnus, salasanan vaihto,
+  käyttäjätunnuksen poisto kaikkine viitteineen ja tageineen (salasanalla ja
+  vahvistuksella) sekä väritys
+* väritykset: valitaan profiilisivun alimmasta osiosta (`dark`, `light`,
   `purple`, `blue` tai `green`), ja valinta säilyy selaimessa
 
 ## Definition of Done

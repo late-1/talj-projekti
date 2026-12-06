@@ -16,6 +16,9 @@
 - Viitteen tietojen täyttö DOI:lla: lisäyssivun ylimpään kenttään annetaan
   DOI tai doi.org- tai ACM-linkki, ja `autofill` hakee doi.org:sta viitteen
   tyypin ja kentät lomakkeelle tarkistettaviksi
+- Profiilisivu (yläpalkin `profile`, `theme`-valikon tilalla): salasanan
+  vaihto, oman käyttäjätunnuksen poisto kaikkine viitteineen, tageineen ja
+  muistiinpanoineen (salasanalla ja vahvistuksella) sekä teeman valinta
 
 ### Laadunvarmistus
 

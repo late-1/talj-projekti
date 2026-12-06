@@ -71,6 +71,8 @@ src/
     reference_fields.html    viitteen kentät (lisäys- ja muokkauslomakkeen yhteinen osa)
     type_choice.html         tyypin valinta ja more-valikko (lomakkeet ja advanced-haku)
     references.html          viitelistaus, haku, valittujen viitteiden poisto ja .bib-tiedosto
+    profile.html             profiilisivu: käyttäjätunnus, salasanan vaihto,
+                             tilin poisto ja teemat
     show_reference.html      bibtex-sivu (painikkeet, BibTeX, lähdeviite, kentät)
                              ja muokkauslomake
     duplicate_dialog.html    vahvistusikkuna saman viitteen lisäämiselle tai tallentamiselle
@@ -84,7 +86,6 @@ src/
   static/tag_editor.js       tagien lisäys +-painikkeella (lomakkeet ja tags-laatikko)
   static/tag_overflow.js     listauksen tagirivi: mahtuvat tagit ja ...
   static/dialog.js           saman viitteen vahvistusikkunan avaus
-  static/theme_menu.js       yläpalkin theme-valikon sulkeminen
   static/all_tags.js         listauksen all tags -laatikon paikka, tagien suodatus
                              ja sulkeminen
   static/add_tags.js         add tags -laatikon avaus, paikka ja sulkeminen
@@ -241,7 +242,10 @@ tietokanta alustetaan käsin, ks. luku 11.
 | `/register` | GET | ei | Rekisteröintilomake (kirjautunut ohjataan `/`) |
 | `/register` | POST | ei | Luo käyttäjän, kirjaa sisään, ohjaa `/` |
 | `/logout` | GET | – | Tyhjentää istunnon, ohjaa `/login` |
-| `/theme/<light\|dark\|purple\|blue\|green>` | GET | – | Tallentaa värityksen evästeeseen `theme` ja palaa sivulle `next` (vain sovelluksen omat osoitteet, `util.local_url`) |
+| `/theme/<light\|dark\|purple\|blue\|green>` | GET | – | Tallentaa värityksen evästeeseen `theme` ja palaa sivulle `next` (vain sovelluksen omat osoitteet, `util.local_url`); profiilisivun teemat palaavat `/profile` |
+| `/profile` | GET | vaaditaan | Profiilisivu: käyttäjätunnus, salasanan vaihto, tilin poisto ja teemat |
+| `/profile/password` | POST | vaaditaan + CSRF | Vaihtaa salasanan, kun nykyinen salasana (`current_password`) on oikein ja uusi (`password`, `password_confirmation`) täyttää säännöt. Käyttäjä pysyy kirjautuneena. Ohjaa `/profile` |
+| `/profile/delete` | POST | vaaditaan + CSRF | Poistaa käyttäjän, kun salasana (`password`) on oikein, sekä hänen viitteensä, tagit ja muistiinpanot. Tyhjentää istunnon ja ohjaa `/login`; väärällä salasanalla ohjaa `/profile` |
 | `/add` | GET | vaaditaan | Viitteen lisäyslomake; `?type=book` valitsee tyypin valmiiksi |
 | `/add` | POST | vaaditaan + CSRF | Validoi ja tallentaa viitteen, ohjaa `/add?type=<tyyppi>`. `autofill`-painikkeella (`autofill=yes`) ei tallenna, vaan näyttää lomakkeen täytettynä kentän `doi_query` (DOI tai linkki) tiedoilla |
 | `/references` | GET | vaaditaan | Omien viitteiden listaus, uusin ensin. Hakuparametrit: `query`, `author`, `title`, `venue`, `key`, `year_from`, `year_to`, `type` sekä `tag` (klikatun tagin viitteet). Tyhjät ja tuntemattomat parametrit pudotetaan osoitteesta uudelleenohjauksella |
@@ -267,6 +271,13 @@ virheilmoituksen kanssa, ja käyttäjätunnus säilyy kentässä.
   erotellaan). Alun ja lopun välilyönnit poistetaan.
 * **Salasana:** 8–100 merkkiä, syötetään rekisteröityessä kahdesti. Tallennetaan
   vain hajautettuna.
+* **Salasanan vaihto** (profiilisivu): nykyinen salasana ja uusi kahdesti;
+  uudelle samat säännöt kuin rekisteröinnissä. Istunto jatkuu vaihdon jälkeen.
+* **Tilin poisto** (profiilisivu): vaatii salasanan, ja selain kysyy vielä
+  vahvistuksen (`confirm`). `user_repository.delete_user` poistaa yhdessä
+  transaktiossa käyttäjän viitteet (niiden tagit poistuvat `ON DELETE
+  CASCADE`:lla), tagit ja käyttäjän. Istunto tyhjennetään, ja käyttäjätunnus
+  vapautuu uudelleen käytettäväksi.
 * Rajat ovat vakioina `util.py`:ssä, ja lomakkeiden `minlength`/`maxlength` sekä
   ohjetekstit luetaan samoista vakioista. Validointi tehdään aina palvelimella;
   selaimen tarkistukset ovat vain mukavuutta.
@@ -278,7 +289,8 @@ virheilmoituksen kanssa, ja käyttäjätunnus säilyy kentässä.
   jos ei ole (esim. tietokanta on luotu uudelleen), istunto tyhjennetään.
 * **CSRF:** jokainen istunto saa satunnaisen tunnisteen, joka on piilokenttänä
   kirjautuneen käyttäjän POST-lomakkeissa (lisäys, muokkaus, poisto,
-  muistiinpanot, tagit, valittujen viitteiden poisto ja .bib-tiedosto) ja tarkistetaan funktiolla
+  muistiinpanot, tagit, valittujen viitteiden poisto, .bib-tiedosto, salasanan
+  vaihto ja tilin poisto) ja tarkistetaan funktiolla
   `check_csrf()` (virheellinen tai puuttuva → 403). Kirjautumis- ja
   rekisteröintilomakkeissa tunnistetta ei ole (istuntoa ei vielä ole).
 * **Uloskirjautuminen** on tavallinen linkki (`GET /logout`). Haittana on, että
@@ -931,16 +943,15 @@ APA:n muodot tyypeittäin:
 ## 9. Käyttöliittymä
 
 * **Yläpalkki** (vain kirjautuneelle, kaikilla sivuilla): vasemmalla `add` ja
-  `view`, keskellä sovelluksen nimi, oikealla `theme`-valikko ja `log out`.
-  Sivu, jolla ollaan, on alleviivattu (luokka `active`). `theme` näyttää
-  samalta kuin tyypin `more`-valikko ja bibtex-sivun `bibtex`-, `cite`-,
-  `notes`- ja `tags`-painikkeet (teksti ja ohut kulma, `<details>`), ja sen
-  alla aukeavassa laatikossa ovat `dark`, `light`, `purple`, `blue` ja `green`; valittu on
-  alleviivattu.
-  `theme_menu.js` sulkee valikon Escillä ja ulkopuolelle klikattaessa.
-  Kapealla näytöllä sovelluksen nimi on omalla rivillään ylimpänä
-  ja linkit sen alla.
-* **Väritys (theme: dark / light / purple / blue / green):** valinta tallennetaan evästeeseen `theme` (vuoden
+  `view`, keskellä sovelluksen nimi, oikealla `profile` ja `log out`.
+  Sivu, jolla ollaan, on alleviivattu (luokka `active`). Kapealla näytöllä
+  sovelluksen nimi on omalla rivillään ylimpänä ja linkit sen alla.
+* **Profiilisivu** (`profile.html`): ylimpänä käyttäjätunnus hieman muuta
+  tekstiä suurempana, ja sen alla on reilu väli. Sen jälkeen osiot `change
+  password`, `delete account` ja `theme`, joita erottaa ohut viiva. Teemat
+  ovat rivissä tekstilinkkeinä kuten viitetyypit, ja valittu on alleviivattu.
+* **Väritys (theme: dark / light / purple / blue / green):** valitaan
+  profiilisivulta, ja valinta tallennetaan evästeeseen `theme` (vuoden
   ajaksi), ja palvelin asettaa sen `<html data-theme="...">`-attribuuttiin, joten
   sivu piirtyy heti oikeilla väreillä. Oletus on `light`. Kaikki värit ovat
   `main.css`:n muuttujia (`--text`, `--background`, `--muted`, `--line`, …), ja
@@ -1000,7 +1011,8 @@ APA:n muodot tyypeittäin:
 | `duplicate_test.py` | Saman viitteen tunnistus (sama tyyppi ja kentät, avaimesta riippumatta; yksi kenttä, tyyppi tai käyttäjä eri; muokattava viite ohitetaan), vahvistusikkuna lisäyksessä ja muokkauksessa, mitään ei tallenneta ennen vahvistusta, arvojen säilyminen, `confirm_duplicate`, ei ikkunaa tavallisesti |
 | `more_types_test.py` | Uusien tyyppien kentät ja pakolliset kentät, validointi, avain ilman kirjoittajaa tai vuotta, BibTeX ja lähdeluettelomuoto jokaiselle tyypille, listaus (toimittaja, n.d., julkaisupaikka), haku uusista kentistä ja tyypeistä, more-valikko lisäys- ja muokkauslomakkeessa sekä haussa |
 | `tags_test.py` | Tagin validointi (pienet kirjaimet, välilyönnit, pilkku, `+`, pituus, enimmäismäärä, toistot), tagit lisäys- ja muokkauslomakkeella, virheet ja arvojen säilyminen, ehdotukset, järjestys käytön mukaan, käyttämättömien tagien poisto (muokkaus, poisto, valittujen poisto, tagin poisto), käyttäjäkohtaisuus, listauksen tagit ilman `+`:aa, tagin listaus (pienet kirjaimet, erikoismerkit, haku tagin sisällä), ei haussa eikä BibTeXissä, `all tags` (paikka, järjestys, kaikki tagit myös haussa, vain omat, ei tageja ei painiketta, ei `+`:aa, suodatuskenttä, `×` ja `no matching tags`), tags-painike ja -laatikko, tagin lisäys ja poisto laatikosta (paluu hakuun, CSRF, kirjautuminen, toisen käyttäjän viite) ; tagit valituille viitteille (painike ja laatikko, lisäys kaikkiin valittuihin, olemassa olevat säilyvät, paluu hakuun, ei valintoja, ei tageja, virheellinen tagi, tagiraja, toisen käyttäjän viitteet, CSRF, kirjautuminen) |
-| `theme_test.py` | Teemat ja niiden järjestys, tuntematon teema on light, paluuosoitteen rajaus sovelluksen omiin sivuihin, oletuksena light, valinnan tallennus evästeeseen (HttpOnly, SameSite, vuosi) ja säilyminen, paluu samaan hakuun, ei ohjausta toiselle sivustolle, tuntematon teema 404, toimii ilman kirjautumista, theme-valikko yläpalkissa (paikka, teemat, paluuosoite, valittu merkitty), ei valikkoa kirjautumissivulla, jokaisen tumman teeman värit |
+| `theme_test.py` | Teemat ja niiden järjestys, tuntematon teema on light, paluuosoitteen rajaus sovelluksen omiin sivuihin, oletuksena light, valinnan tallennus evästeeseen (HttpOnly, SameSite, vuosi) ja säilyminen, paluu samaan hakuun, ei ohjausta toiselle sivustolle, tuntematon teema 404, toimii ilman kirjautumista, teemat profiilisivun viimeisenä osiona (teemat, paluu profiiliin, valittu merkitty), ei theme-valikkoa yläpalkissa, jokaisen tumman teeman värit |
+| `profile_test.py` | `profile` yläpalkissa ja sen alleviivaus, kirjautumisvaatimus, profiilisivun järjestys (käyttäjätunnus, osiot), lomakkeiden kentät ja varoitus; salasanan vaihto (uusi toimii, vanha ei, istunto jatkuu, virheet: väärä nykyinen, pituus, eri salasanat, CSRF, kirjautuminen, vain oma salasana); tilin poisto (viitteet, tagit ja niiden liitokset poistuvat, istunto tyhjenee, kirjautuminen ei onnistu, tunnus vapautuu, muiden käyttäjien data säilyy, väärä salasana ei poista, CSRF, kirjautuminen) |
 | `delete_selected_test.py` | Valittujen viitteiden tunnisteiden siivous, listan delete- ja select all -painike, lomake ja valintaruudut, poisto (yksi, useita, kaikki), ilmoitukset, paluu hakuun, back-osoitteen rajaus, ei valintoja, tuntemattomat tunnisteet, CSRF, kirjautuminen, toisen käyttäjän viitteet, repositorio |
 
 `conftest.py` asettaa `DATABASE_URL`:n väliaikaistiedostoon ennen sovelluksen
@@ -1131,13 +1143,21 @@ viitteen päälle sitä siirtämättä, tagien kirjoitus, poisto ja tallennus
 valittuihin viitteisiin, kenttä valmiiksi auki avattaessa, sulkeminen Escillä ja
 painikkeesta mutta ei ulkopuolelle klikkaamalla sekä kapea näyttö.
 
-`theme.robot` testaa teemat selaimessa: `theme`-valikon paikka `log out`
--painikkeen vasemmalla puolella ja ulkoasu (ohut kulma), teemat valikossa ja
-`light` valittuna aluksi, värien vaihtuminen ja paluu samaan hakuun, valinnan
-säilyminen muilla sivuilla ja kirjautumissivulla, jokaisella teemalla oma
-tausta, valitun viitteen vaaleampi tausta tummassa teemassa, luunvalkoiset
-yläpalkin tekstit purple-, blue- ja green-teemoissa, sulkeminen Escillä ja
-ulkopuolelle klikkaamalla sekä yläpalkki kapealla näytöllä.
+`theme.robot` testaa teemat selaimessa: teemat profiilisivun viimeisenä
+osiona rivissä ja `light` valittuna aluksi, värien vaihtuminen ja paluu
+profiilisivulle, valinnan säilyminen muilla sivuilla ja kirjautumissivulla,
+jokaisella teemalla oma tausta, valitun viitteen vaaleampi tausta tummassa
+teemassa, luunvalkoiset yläpalkin tekstit purple-, blue- ja green-teemoissa
+sekä teemat kapealla näytöllä.
+
+`profile.robot` testaa profiilisivun selaimessa (hyväksymisehdot tiedoston
+alussa): `profile` `log out` -linkin vasemmalla puolella ja alleviivattuna
+profiilisivulla, käyttäjätunnus ylimpänä ja reilu väli sen alla, osioiden
+järjestys ja viivat, salasanan vaihto (uusi toimii, vanha ei), väärä nykyinen
+salasana, eri salasanat, selaimen pakollisuustarkistus, tilin poisto
+vahvistuksen jälkeen (tunnus vapautuu, viitteet ja tagit poistuvat),
+peruttu vahvistus ja väärä salasana eivät poista sekä sivu ja yläpalkki
+kapealla näytöllä.
 
 ### Skriptit
 
@@ -1261,6 +1281,11 @@ Keskeiset valinnat koottuna; yksityiskohdat ovat viitatuissa luvuissa.
 * Kirjautumisen jälkeen avautuu viitelistaus.
 * Uloskirjautuminen on tavallinen linkki ilman CSRF-suojausta
   (yksinkertaisuus, ks. luku 7).
+* Salasanan vaihto ja tilin poisto ovat profiilisivulla, ja molemmat vaativat
+  nykyisen salasanan, jotta avoimeksi jäänyt istunto ei riitä niihin. Tilin
+  poisto vaatii lisäksi vahvistuksen, koska sitä ei voi perua.
+* Teeman valinta on profiilisivulla yläpalkin valikon sijaan, jotta yläpalkissa
+  on vain sivut ja uloskirjautuminen.
 
 **Viitteet**
 

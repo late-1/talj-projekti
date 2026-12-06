@@ -70,8 +70,8 @@ THEME_COOKIE_AGE = 365 * 24 * 60 * 60
 @app.route("/theme/<theme>")
 def set_theme(theme):
     """
-    The dark and light buttons of the top bar: the choice is stored in a
-    cookie, and the user returns to the page (next) where the button was pressed
+    The themes of the profile page: the choice is stored in a cookie, and the
+    user returns to the page (next) where the theme was chosen
     """
     if theme not in util.THEMES:
         abort(404)
@@ -132,6 +132,45 @@ def register():
 @app.route("/logout")
 def logout():
     session.clear()
+    return redirect("/login")
+
+
+@app.route("/profile")
+@login_required
+def profile():
+    user = user_repository.get_user(session["user_id"])
+    return render_template("profile.html", user=user)
+
+
+@app.route("/profile/password", methods=["POST"])
+@login_required
+def change_password():
+    check_csrf()
+    current = request.form.get("current_password", "")
+    password = request.form.get("password", "")
+    password_confirmation = request.form.get("password_confirmation", "")
+    try:
+        if not user_repository.check_password(session["user_id"], current):
+            raise UserInputError("Current password is wrong")
+        util.validate_password(password, password_confirmation)
+    except UserInputError as error:
+        flash(str(error))
+        return redirect("/profile")
+    user_repository.change_password(session["user_id"], password)
+    flash("Password changed", "toast")
+    return redirect("/profile")
+
+
+@app.route("/profile/delete", methods=["POST"])
+@login_required
+def delete_account():
+    check_csrf()
+    if not user_repository.check_password(session["user_id"], request.form.get("password", "")):
+        flash("Wrong password, the account was not deleted")
+        return redirect("/profile")
+    user_repository.delete_user(session["user_id"])
+    session.clear()
+    flash("Account deleted", "notice")
     return redirect("/login")
 
 

@@ -18,9 +18,10 @@ def page_theme(page):
     return re.search(r'<html lang="en" data-theme="([^"]*)">', page).group(1)
 
 
-def menu_of(page):
-    start = page.index('<details class="theme-menu" id="theme-menu">')
-    return page[start:page.index("</details>", start)]
+def themes_of(page):
+    """The theme section of the profile page"""
+    start = page.index('<section class="profile-section" id="theme"')
+    return page[start:page.index("</section>", start)]
 
 
 # the themes and the address to return to
@@ -110,37 +111,32 @@ def test_theme_needs_no_login(client):
     assert page_theme(text_of(client.get("/login"))) == "dark"
 
 
-# the theme menu of the top bar
+# the themes of the profile page
 
-def test_top_bar_has_the_theme_menu_left_of_log_out(client, logged_in):
-    page = text_of(client.get("/references?query=clean"))
-    assert page.index('id="theme-menu"') < page.index('href="/logout"')
-    menu = menu_of(page)
-    assert "<summary>theme</summary>" in menu
-    links = re.findall(r'<a href="/theme/([^?"]*)\?next=([^"]*)" id="theme-\1"', menu)
+def test_profile_page_has_the_themes_last(client, logged_in):
+    page = text_of(client.get("/profile"))
+    assert page.index('id="delete-account"') < page.index('id="theme"')
+    themes = themes_of(page)
+    assert '<h2 id="theme-heading">theme</h2>' in themes
+    links = re.findall(r'<a href="/theme/([^?"]*)\?next=([^"]*)" id="theme-\1"', themes)
     assert [name for name, _ in links] == THEMES
-    # every link returns to the page where the menu was
-    assert {next_url for _, next_url in links} == {"%2Freferences%3Fquery%3Dclean"}
-    assert 'src="/static/theme_menu.js"' in page
-
-
-def test_menu_is_closed_at_first(client, logged_in):
-    page = text_of(client.get("/references"))
-    assert '<details class="theme-menu" id="theme-menu">' in page
+    # every link returns to the profile page
+    assert {next_url for _, next_url in links} == {"%2Fprofile"}
 
 
 @pytest.mark.parametrize("theme", THEMES)
-def test_chosen_theme_is_marked_in_the_menu(client, logged_in, theme):
-    client.get(f"/theme/{theme}?next=/")
-    menu = menu_of(text_of(client.get("/references")))
-    active = re.findall(r'id="theme-([^"]*)" class="active" aria-current="true"', menu)
+def test_chosen_theme_is_marked_on_the_profile_page(client, logged_in, theme):
+    client.get(f"/theme/{theme}?next=/profile")
+    themes = themes_of(text_of(client.get("/profile")))
+    active = re.findall(r'id="theme-([^"]*)" class="active" aria-current="true"', themes)
     assert active == [theme]
 
 
-def test_pages_without_the_top_bar_have_no_menu(client):
-    page = text_of(client.get("/login"))
-    assert 'id="theme-menu"' not in page
+def test_top_bar_has_no_theme_menu(client, logged_in):
+    page = text_of(client.get("/references"))
+    assert "theme-menu" not in page
     assert "theme_menu.js" not in page
+    assert client.get("/static/theme_menu.js").status_code == 404
 
 
 def test_every_theme_has_its_colors(client):
@@ -154,9 +150,3 @@ def test_every_theme_has_its_colors(client):
             for name in ["--text", "--muted", "--line", "--background",
                          "--selected-background"]:
                 assert f"{name}:" in block
-
-
-def test_theme_menu_script_is_served(client):
-    response = client.get("/static/theme_menu.js")
-    assert response.status_code == 200
-    assert "Escape" in text_of(response)

@@ -1,0 +1,64 @@
+{% extends "layout.html" %}
+
+{% block title %}Profile{% endblock %}
+
+{#
+  The profile page: the username on top, then changing the password,
+  deleting the account and choosing the theme, separated by thin lines
+#}
+{% block content %}
+<div class="narrow profile">
+  <h1 class="profile-name" id="profile-name">{{ user.username }}</h1>
+
+  <section class="profile-section" id="change-password" aria-labelledby="change-password-heading">
+    <h2 id="change-password-heading">change password</h2>
+    <form action="/profile/password" method="post" class="form">
+      <p>
+        <label for="current_password">current password</label>
+        <input type="password" name="current_password" id="current_password" autocomplete="current-password"
+               maxlength="{{ limits.PASSWORD_MAX_LENGTH }}" required />
+      </p>
+      <p>
+        <label for="password">new password (at least {{ limits.PASSWORD_MIN_LENGTH }} characters)</label>
+        <input type="password" name="password" id="password" autocomplete="new-password"
+               minlength="{{ limits.PASSWORD_MIN_LENGTH }}" maxlength="{{ limits.PASSWORD_MAX_LENGTH }}" required />
+      </p>
+      <p>
+        <label for="password_confirmation">new password again</label>
+        <input type="password" name="password_confirmation" id="password_confirmation" autocomplete="new-password"
+               minlength="{{ limits.PASSWORD_MIN_LENGTH }}" maxlength="{{ limits.PASSWORD_MAX_LENGTH }}" required />
+      </p>
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}" />
+      <input type="submit" value="change password" id="change-password-submit" />
+    </form>
+  </section>
+
+  <section class="profile-section" id="delete-account" aria-labelledby="delete-account-heading">
+    <h2 id="delete-account-heading">delete account</h2>
+    <p class="muted profile-warning">Deletes your account and all your references, tags and notes.
+      This cannot be undone.</p>
+    {# the browser asks for a confirmation; without JavaScript the password is enough #}
+    <form action="/profile/delete" method="post" class="form"
+          onsubmit="return confirm('Delete your account and all your references?')">
+      <p>
+        <label for="delete_password">password</label>
+        <input type="password" name="password" id="delete_password" autocomplete="current-password"
+               maxlength="{{ limits.PASSWORD_MAX_LENGTH }}" required />
+      </p>
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}" />
+      <input type="submit" value="delete account" id="delete-account-submit" />
+    </form>
+  </section>
+
+  {# the colors of the pages; the chosen one is underlined #}
+  <section class="profile-section" id="theme" aria-labelledby="theme-heading">
+    <h2 id="theme-heading">theme</h2>
+    <p class="theme-choice">
+      {% for name in limits.THEMES %}
+      <a href="/theme/{{ name }}?{{ {'next': '/profile'} | urlencode }}" id="theme-{{ name }}"
+         {%- if theme == name %} class="active" aria-current="true"{% endif %}>{{ name }}</a>
+      {% endfor %}
+    </p>
+  </section>
+</div>
+{% endblock %}
