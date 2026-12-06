@@ -66,3 +66,9 @@ omit = [
     "src/index.py",
     "src/tests/*",
 ]
+
+[tool.coverage.report]
+# the blocks run only from the command line
+exclude_also = [
+    'if __name__ == .__main__.:',
+]

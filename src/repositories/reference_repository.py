@@ -49,10 +49,9 @@ def get_cite_keys(user_id, exclude_id=None):
 def generate_cite_key(user_id, author, year, exclude_id=None, title=None):
     """Returns a key such as martin2008 that the user does not have yet"""
     used_keys = get_cite_keys(user_id, exclude_id)
-    for candidate in cite_key_candidates(author, year, title):
-        if candidate not in used_keys:
-            return candidate
-    return None
+    # the candidates never run out, so a free key is always found
+    return next(candidate for candidate in cite_key_candidates(author, year, title)
+                if candidate not in used_keys)
 
 
 def create_reference(user_id, entry_type, fields, cite_key=None, notes=None):
