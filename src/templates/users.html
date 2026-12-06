@@ -1,0 +1,33 @@
+{% extends "layout.html" %}
+
+{% block title %}Users{% endblock %}
+
+{#
+  The users page of an administrator: every user with the number of their
+  references. An ordinary user can be deleted with all their references;
+  the browser asks for a confirmation. Administrators are not deleted here.
+#}
+{% block content %}
+<div class="narrow users">
+  <h1>users</h1>
+  <ul class="user-list" id="user-list">
+    {% for user, reference_count in users %}
+    <li class="user-row" id="user-{{ user.id }}">
+      <span class="user-name">{{ user.username }}</span>
+      {% if user.is_admin %}
+      <span class="muted user-info">admin</span>
+      {% else %}
+      <span class="muted user-info">{{ reference_count }} reference{{ "" if reference_count == 1 else "s" }}</span>
+      <form action="/users/{{ user.id }}/delete" method="post" class="user-delete"
+            data-username="{{ user.username }}"
+            onsubmit="return confirm('Delete the user ' + this.dataset.username + ' and all their references?')">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}" />
+        <button type="submit" class="text-button" id="delete-user-{{ user.id }}"
+                aria-label="delete the user {{ user.username }}">delete</button>
+      </form>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

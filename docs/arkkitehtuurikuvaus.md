@@ -43,6 +43,7 @@ kustomization.yaml           OKD-julkaisun asetukset (projekti, kuva, osoite)
 manifests/                   OKD-resurssit (ks. luku 11)
 src/
   index.py                   käynnistää palvelimen
+  admin.py                   komento ylläpitäjän luomiseen ja sen salasanan vaihtoon
   app.py                     reitit ja istunnon käsittely
   config.py                  Flask-sovellus, asetukset, tietokantayhteys
   db_helper.py               taulujen luonti, tyhjennys, nollaus ja päivitys
@@ -71,6 +72,7 @@ src/
     reference_fields.html    viitteen kentät (lisäys- ja muokkauslomakkeen yhteinen osa)
     type_choice.html         tyypin valinta ja more-valikko (lomakkeet ja advanced-haku)
     references.html          viitelistaus, haku, valittujen viitteiden poisto ja .bib-tiedosto
+    users.html               ylläpitäjän käyttäjälista ja käyttäjien poisto
     profile.html             profiilisivu: käyttäjätunnus, salasanan vaihto,
                              tilin poisto ja teemat
     show_reference.html      bibtex-sivu (painikkeet, BibTeX, lähdeviite, kentät)
@@ -139,7 +141,8 @@ Asetukset luetaan ympäristömuuttujista; `config.py` lataa lisäksi projektin j
 CREATE TABLE users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT NOT NULL UNIQUE,
-  password_hash TEXT NOT NULL
+  password_hash TEXT NOT NULL,
+  is_admin INTEGER NOT NULL DEFAULT 0  -- 1 = ylläpitäjä (src/admin.py)
 );
 
 CREATE TABLE bib_references (
@@ -236,7 +239,7 @@ tietokanta alustetaan käsin, ks. luku 11.
 
 | Reitti | Metodi | Kirjautuminen | Toiminta |
 | --- | --- | --- | --- |
-| `/` | GET | – | Ohjaa: kirjautunut → `/references`, muuten → `/login` |
+| `/` | GET | – | Ohjaa: kirjautunut käyttäjä → `/references`, ylläpitäjä → `/users`, muuten → `/login` |
 | `/login` | GET | ei | Kirjautumislomake (kirjautunut ohjataan `/`) |
 | `/login` | POST | ei | Tarkistaa tunnukset, aloittaa istunnon, ohjaa `/` |
 | `/register` | GET | ei | Rekisteröintilomake (kirjautunut ohjataan `/`) |
@@ -259,7 +262,10 @@ tietokanta alustetaan käsin, ks. luku 11.
 | `/references/delete` | POST | vaaditaan + CSRF | Poistaa listalla valitut viitteet (`reference_id`, useita), ohjaa listaukseen (`back`) |
 | `/references/tags` | POST | vaaditaan + CSRF | Lisää tagit (`tags`, pilkuilla eroteltuna) kaikkiin listalla valittuihin omiin viitteisiin; viitteiden muut tagit säilyvät. Ei lisää mitään, jos viitteitä ei ole valittu, tageja ei ole, tagi on virheellinen tai jonkin viitteen tagimäärä ylittyisi. Ohjaa listaukseen (`back`) |
 | `/references/bib` | POST | vaaditaan + CSRF | Palauttaa listalla valitut viitteet ladattavana tiedostona `references.bib`; jos mitään ei valittu, ohjaa listaukseen (`back`) |
+| `/users` | GET | ylläpitäjä | Kaikki käyttäjät aakkosjärjestyksessä viitemäärineen; tavallisilla käyttäjillä `delete`-painike |
+| `/users/<id>/delete` | POST | ylläpitäjä + CSRF | Poistaa tavallisen käyttäjän viitteineen, tageineen ja muistiinpanoineen, ohjaa `/users`. Ylläpitäjä → 403, olematon → 404 |
 | `/reset_db` | GET | – | Vain testitilassa: tyhjentää tietokannan ja istunnon |
+| `/create_test_admin` | GET | – | Vain testitilassa: luo Robot-testien ylläpitäjän `admin` (salasana `admin-password`) |
 
 Epäonnistunut kirjautuminen tai rekisteröinti näyttää saman lomakkeen uudelleen
 virheilmoituksen kanssa, ja käyttäjätunnus säilyy kentässä.
@@ -281,16 +287,34 @@ virheilmoituksen kanssa, ja käyttäjätunnus säilyy kentässä.
 * Rajat ovat vakioina `util.py`:ssä, ja lomakkeiden `minlength`/`maxlength` sekä
   ohjetekstit luetaan samoista vakioista. Validointi tehdään aina palvelimella;
   selaimen tarkistukset ovat vain mukavuutta.
-* **Istunto:** Flaskin allekirjoitettu eväste, jossa `user_id`, `username` ja
-  `csrf_token`. Istunto tyhjennetään ennen uuden aloittamista ja uloskirjautuessa.
+* **Istunto:** Flaskin allekirjoitettu eväste, jossa `user_id`, `username`,
+  `is_admin` (vain yläpalkkia varten) ja `csrf_token`. Istunto tyhjennetään ennen uuden aloittamista ja uloskirjautuessa.
 * **Pääsynhallinta:** `@login_required` ohjaa kirjautumattoman kirjautumissivulle
   (ei 403-virhettä), koska kirjautumattoman on tarkoitus nähdä vain kirjautumissivu.
 * `@login_required` tarkistaa myös, että istunnon käyttäjä on yhä tietokannassa;
-  jos ei ole (esim. tietokanta on luotu uudelleen), istunto tyhjennetään.
+  jos ei ole (esim. tietokanta on luotu uudelleen tai ylläpitäjä on poistanut
+  käyttäjän), istunto tyhjennetään.
+* **Roolit:** tavallinen käyttäjä ja ylläpitäjä (`users.is_admin`). Reiteillä
+  on kolme koristetta, jotka lukevat roolin aina tietokannasta:
+  `@login_required` (molemmat: profiilisivu ja salasanan vaihto),
+  `@user_required` (vain tavallinen käyttäjä: viitteet ja oman tunnuksen
+  poisto; ylläpitäjä ohjataan `/users`) ja `@admin_required` (vain ylläpitäjä:
+  käyttäjälista ja käyttäjän poisto; muut → 403). Uusi viitereitti on siis
+  ylläpitäjältä suljettu, kun sille käytetään `@user_required`-koristetta.
+* **Ylläpitäjä** luodaan komennolla `uv run python src/admin.py admin`, joka
+  kysyy salasanan kahdesti (`getpass`) ja tarkistaa sen samoilla säännöillä
+  kuin rekisteröinti. Olemassa olevalle ylläpitäjälle komento asettaa uuden
+  salasanan; tavallista käyttäjää se ei muuta ylläpitäjäksi, koska
+  ylläpitäjällä ei saa olla viitteitä. Komento luo ensin puuttuvat taulut ja
+  päivittää vanhat, joten se toimii myös uudessa asennuksessa. Klusterilla
+  komento ajetaan sovelluksen kontissa (luku 11).
+* **Käyttäjän poisto** (ylläpitäjä, `/users`): sama `user_repository.delete_user`
+  kuin oman tunnuksen poistossa. Selain kysyy vahvistuksen (`confirm`).
+  Ylläpitäjiä ei poisteta sovelluksessa, ei myöskään itse tehdyllä pyynnöllä.
 * **CSRF:** jokainen istunto saa satunnaisen tunnisteen, joka on piilokenttänä
   kirjautuneen käyttäjän POST-lomakkeissa (lisäys, muokkaus, poisto,
   muistiinpanot, tagit, valittujen viitteiden poisto, .bib-tiedosto, salasanan
-  vaihto ja tilin poisto) ja tarkistetaan funktiolla
+  vaihto, tilin poisto ja käyttäjän poisto) ja tarkistetaan funktiolla
   `check_csrf()` (virheellinen tai puuttuva → 403). Kirjautumis- ja
   rekisteröintilomakkeissa tunnistetta ei ole (istuntoa ei vielä ole).
 * **Uloskirjautuminen** on tavallinen linkki (`GET /logout`). Haittana on, että
@@ -943,9 +967,13 @@ APA:n muodot tyypeittäin:
 ## 9. Käyttöliittymä
 
 * **Yläpalkki** (vain kirjautuneelle, kaikilla sivuilla): vasemmalla `add` ja
-  `view`, keskellä sovelluksen nimi, oikealla `profile` ja `log out`.
+  `view` (ylläpitäjällä vain `users`), keskellä sovelluksen nimi, oikealla
+  `profile` ja `log out`.
   Sivu, jolla ollaan, on alleviivattu (luokka `active`). Kapealla näytöllä
   sovelluksen nimi on omalla rivillään ylimpänä ja linkit sen alla.
+* **Users-sivu** (`users.html`, ylläpitäjä): käyttäjät riveittäin ohuiden
+  viivojen välissä: tunnus, harmaalla viitteiden määrä (ylläpitäjällä `admin`)
+  ja rivin oikeassa reunassa `delete`.
 * **Profiilisivu** (`profile.html`): ylimpänä käyttäjätunnus hieman muuta
   tekstiä suurempana, ja sen alla on reilu väli. Sen jälkeen osiot `change
   password`, `delete account` ja `theme`, joita erottaa ohut viiva. Teemat
@@ -1012,6 +1040,7 @@ APA:n muodot tyypeittäin:
 | `more_types_test.py` | Uusien tyyppien kentät ja pakolliset kentät, validointi, avain ilman kirjoittajaa tai vuotta, BibTeX ja lähdeluettelomuoto jokaiselle tyypille, listaus (toimittaja, n.d., julkaisupaikka), haku uusista kentistä ja tyypeistä, more-valikko lisäys- ja muokkauslomakkeessa sekä haussa |
 | `tags_test.py` | Tagin validointi (pienet kirjaimet, välilyönnit, pilkku, `+`, pituus, enimmäismäärä, toistot), tagit lisäys- ja muokkauslomakkeella, virheet ja arvojen säilyminen, ehdotukset, järjestys käytön mukaan, käyttämättömien tagien poisto (muokkaus, poisto, valittujen poisto, tagin poisto), käyttäjäkohtaisuus, listauksen tagit ilman `+`:aa, tagin listaus (pienet kirjaimet, erikoismerkit, haku tagin sisällä), ei haussa eikä BibTeXissä, `all tags` (paikka, järjestys, kaikki tagit myös haussa, vain omat, ei tageja ei painiketta, ei `+`:aa, suodatuskenttä, `×` ja `no matching tags`), tags-painike ja -laatikko, tagin lisäys ja poisto laatikosta (paluu hakuun, CSRF, kirjautuminen, toisen käyttäjän viite) ; tagit valituille viitteille (painike ja laatikko, lisäys kaikkiin valittuihin, olemassa olevat säilyvät, paluu hakuun, ei valintoja, ei tageja, virheellinen tagi, tagiraja, toisen käyttäjän viitteet, CSRF, kirjautuminen) |
 | `theme_test.py` | Teemat ja niiden järjestys, tuntematon teema on light, paluuosoitteen rajaus sovelluksen omiin sivuihin, oletuksena light, valinnan tallennus evästeeseen (HttpOnly, SameSite, vuosi) ja säilyminen, paluu samaan hakuun, ei ohjausta toiselle sivustolle, tuntematon teema 404, toimii ilman kirjautumista, teemat profiilisivun viimeisenä osiona (teemat, paluu profiiliin, valittu merkitty), ei theme-valikkoa yläpalkissa, jokaisen tumman teeman värit |
+| `admin_test.py` | Ylläpitäjän komento (luonti, salasanan vaihto, tavallista käyttäjää ei muuteta, tunnuksen ja salasanan säännöt, käyttö), ohjaus kirjautumisen jälkeen, yläpalkki molemmille rooleille, viitereitit ohjaavat ylläpitäjän `/users`, ylläpitäjän profiilisivu ilman tilin poistoa ja salasanan vaihto, rekisteröinti tekee aina tavallisen käyttäjän; users-sivu (järjestys, viitemäärät, `admin`, `delete` vain tavallisille, vahvistus, vain ylläpitäjälle, kirjautuminen); käyttäjän poisto (viitteet ja tagit, muiden data säilyy, poistettu kirjataan ulos eikä voi kirjautua, ylläpitäjää ei poisteta, 404, CSRF, tavallinen käyttäjä ei voi poistaa) |
 | `profile_test.py` | `profile` yläpalkissa ja sen alleviivaus, kirjautumisvaatimus, profiilisivun järjestys (käyttäjätunnus, osiot), lomakkeiden kentät ja varoitus; salasanan vaihto (uusi toimii, vanha ei, istunto jatkuu, virheet: väärä nykyinen, pituus, eri salasanat, CSRF, kirjautuminen, vain oma salasana); tilin poisto (viitteet, tagit ja niiden liitokset poistuvat, istunto tyhjenee, kirjautuminen ei onnistu, tunnus vapautuu, muiden käyttäjien data säilyy, väärä salasana ei poista, CSRF, kirjautuminen) |
 | `delete_selected_test.py` | Valittujen viitteiden tunnisteiden siivous, listan delete- ja select all -painike, lomake ja valintaruudut, poisto (yksi, useita, kaikki), ilmoitukset, paluu hakuun, back-osoitteen rajaus, ei valintoja, tuntemattomat tunnisteet, CSRF, kirjautuminen, toisen käyttäjän viitteet, repositorio |
 
@@ -1150,6 +1179,14 @@ jokaisella teemalla oma tausta, valitun viitteen vaaleampi tausta tummassa
 teemassa, luunvalkoiset yläpalkin tekstit purple-, blue- ja green-teemoissa
 sekä teemat kapealla näytöllä.
 
+`admin.robot` testaa ylläpitäjän selaimessa (hyväksymisehdot tiedoston
+alussa): `users` yläpalkissa `add`- ja `view`-linkkien sijaan, ei tavallisella
+käyttäjällä, viitesivut ohjaavat käyttäjälistaan, lista viitemäärineen ja
+`admin`-merkintä ilman poistoa, `delete` rivin oikeassa reunassa, poisto
+vahvistuksen jälkeen (poistettu ei voi kirjautua, tunnus vapautuu), peruttu
+vahvistus, ylläpitäjän profiilisivu ilman tilin poistoa sekä kapea näyttö.
+Ylläpitäjä luodaan testitilan reitillä `/create_test_admin`.
+
 `profile.robot` testaa profiilisivun selaimessa (hyväksymisehdot tiedoston
 alussa): `profile` `log out` -linkin vasemmalla puolella ja alleviivattuna
 profiilisivulla, käyttäjätunnus ylimpänä ja reilu väli sen alla, osioiden
@@ -1270,6 +1307,29 @@ Sama komento luo taulut ensimmäisen julkaisun jälkeen. Ilman valitsinta
 `--if-missing` komento pudottaa taulut ja luo ne uudelleen, jolloin **kaikki
 klusterin data häviää**.
 
+### Ylläpitäjä klusterilla
+
+Ylläpitäjä `admin` luodaan, tai sen salasana vaihdetaan, sovelluksen
+kontissa, kun uusi versio on käynnissä:
+
+```sh
+oc rollout status deploy/dep
+oc exec -it deploy/dep -- python src/admin.py admin
+```
+
+* `-it` antaa komennolle päätteen, jotta salasana voidaan kysyä näyttämättä
+  sitä (`getpass`).
+* Komento käyttää kontin tietokantaa (`DATABASE_URL` ConfigMapista), joten
+  ylläpitäjä on pysyvällä levyllä ja säilyy päivitysten yli. Komento päivittää
+  ensin taulut datan säilyttäen kuten `db_helper.py --if-missing`.
+* Ylläpitäjä kannattaa luoda heti julkaisun jälkeen: jos joku on ehtinyt
+  rekisteröidä tunnuksen `admin` tavallisena käyttäjänä, komento ei muuta sitä
+  ylläpitäjäksi vaan antaa virheen. Silloin valitaan toinen tunnus.
+* Jos tietokanta luodaan uudelleen (ilman `--if-missing`), ylläpitäjä häviää
+  muun datan mukana, ja komento ajetaan uudelleen.
+* Testitilan reitti `/create_test_admin` ei ole klusterilla käytössä, koska
+  `TEST_ENV=false`.
+
 ## 12. Päätökset
 
 Keskeiset valinnat koottuna; yksityiskohdat ovat viitatuissa luvuissa.
@@ -1284,6 +1344,12 @@ Keskeiset valinnat koottuna; yksityiskohdat ovat viitatuissa luvuissa.
 * Salasanan vaihto ja tilin poisto ovat profiilisivulla, ja molemmat vaativat
   nykyisen salasanan, jotta avoimeksi jäänyt istunto ei riitä niihin. Tilin
   poisto vaatii lisäksi vahvistuksen, koska sitä ei voi perua.
+* Ylläpitäjä on oma roolinsa (`users.is_admin`) ilman viitteitä, jotta
+  käyttäjien hallinta ja omat viitteet eivät sekoitu. Ylläpitäjä luodaan
+  komentoriviltä eikä rekisteröitymällä, ja salasana kysytään komennossa,
+  jotta se ei päädy koodiin, asetuksiin tai komentohistoriaan. Ylläpitäjiä ei
+  poisteta sovelluksessa, joten sovelluksesta ei voi kadota viimeinen
+  ylläpitäjä.
 * Teeman valinta on profiilisivulla yläpalkin valikon sijaan, jotta yläpalkissa
   on vain sivut ja uloskirjautuminen.
 

@@ -7,14 +7,15 @@ from entities.user import User
 from util import UserInputError
 
 
-def create_user(username, password):
+def create_user(username, password, is_admin=False):
     sql = text(
-        "INSERT INTO users (username, password_hash) "
-        "VALUES (:username, :password_hash)"
+        "INSERT INTO users (username, password_hash, is_admin) "
+        "VALUES (:username, :password_hash, :is_admin)"
     )
     params = {
         "username": username,
         "password_hash": generate_password_hash(password),
+        "is_admin": int(is_admin),
     }
 
     try:
@@ -24,24 +25,42 @@ def create_user(username, password):
         db.session.rollback()
         raise UserInputError("Username already in use, pick another one") from error
 
-    return User(result.lastrowid, username)
+    return User(result.lastrowid, username, is_admin)
 
 
 def get_user(user_id):
-    sql = text("SELECT id, username FROM users WHERE id = :id")
+    sql = text("SELECT id, username, is_admin FROM users WHERE id = :id")
     row = db.session.execute(sql, {"id": user_id}).fetchone()
-    return User(row[0], row[1]) if row else None
+    return User(*row) if row else None
+
+
+def get_user_by_username(username):
+    sql = text("SELECT id, username, is_admin FROM users WHERE username = :username")
+    row = db.session.execute(sql, {"username": username}).fetchone()
+    return User(*row) if row else None
+
+
+def get_users():
+    """All users in the order of their usernames, with the number of their references"""
+    sql = text(
+        "SELECT users.id, users.username, users.is_admin, COUNT(bib_references.id) "
+        "FROM users LEFT JOIN bib_references ON bib_references.user_id = users.id "
+        "GROUP BY users.id ORDER BY users.username"
+    )
+    return [(User(*row[:3]), row[3]) for row in db.session.execute(sql).fetchall()]
 
 
 def check_login(username, password):
     """Returns the user when the credentials are correct, otherwise None"""
-    sql = text("SELECT id, username, password_hash FROM users WHERE username = :username")
+    sql = text(
+        "SELECT id, username, password_hash, is_admin FROM users WHERE username = :username"
+    )
     row = db.session.execute(sql, {"username": username}).fetchone()
 
     if not row or not check_password_hash(row[2], password):
         return None
 
-    return User(row[0], row[1])
+    return User(row[0], row[1], row[3])
 
 
 def check_password(user_id, password):

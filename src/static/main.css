@@ -1231,6 +1231,34 @@ input[type="text"].tag-input {
   margin: 0;
 }
 
+/* the users page of an administrator: a row for each user, delete at the right edge */
+.user-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.user-row {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.user-name {
+  overflow-wrap: anywhere;
+}
+
+.user-info {
+  font-size: 0.85rem;
+}
+
+.user-delete {
+  margin-left: auto;
+}
+
 /* on the add reference page the lines of the fields are a bit darker */
 .add-reference {
   --line: #b8b8b8;

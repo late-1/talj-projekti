@@ -61,6 +61,10 @@ Nykyiset ominaisuudet:
 * profiilisivu (yläpalkin `profile`): käyttäjätunnus, salasanan vaihto,
   käyttäjätunnuksen poisto kaikkine viitteineen ja tageineen (salasanalla ja
   vahvistuksella) sekä väritys
+* ylläpitäjä (admin): yläpalkissa on `add`- ja `view`-linkkien sijaan `users`,
+  jolla listataan kaikki käyttäjät viitemäärineen ja poistetaan tavallisia
+  käyttäjiä kaikkine viitteineen (vahvistuksella). Ylläpitäjällä ei ole
+  viitteitä, eikä ylläpitäjää voi poistaa sovelluksessa.
 * väritykset: valitaan profiilisivun alimmasta osiosta (`dark`, `light`,
   `purple`, `blue` tai `green`), ja valinta säilyy selaimessa
 
@@ -99,6 +103,18 @@ Toisen portin käyttäminen:
 ```
 PORT=8000 ./run.sh
 ```
+
+Ylläpitäjän `admin` luominen tai sen salasanan vaihtaminen:
+
+```
+uv run python src/admin.py admin
+```
+
+Komennon viimeinen sana on ylläpitäjän tunnus. Komento kysyy salasanan
+kahdesti näyttämättä sitä. Jos tunnusta ei ole, se luodaan ylläpitäjäksi;
+jos tunnus on jo ylläpitäjä, sen salasana vaihdetaan.
+Tavallista käyttäjää ei voi muuttaa ylläpitäjäksi. Rekisteröitymällä syntyy
+aina tavallinen käyttäjä.
 
 Tietokannan tyhjentäminen (pysäytä sovellus ensin):
 

@@ -19,6 +19,12 @@
 - Profiilisivu (yläpalkin `profile`, `theme`-valikon tilalla): salasanan
   vaihto, oman käyttäjätunnuksen poisto kaikkine viitteineen, tageineen ja
   muistiinpanoineen (salasanalla ja vahvistuksella) sekä teeman valinta
+- Ylläpitäjä (admin): luodaan komennolla `uv run python src/admin.py admin`.
+  Yläpalkissa on `add`- ja `view`-linkkien sijaan `users`, jolla listataan
+  kaikki käyttäjät viitemäärineen ja poistetaan tavallisia käyttäjiä
+  kaikkine viitteineen (vahvistuksella). Ylläpitäjällä ei ole viitteitä.
+  Klusterilla `users`-tauluun tulee uusi sarake (ks. arkkitehtuurikuvauksen
+  luku 11)
 
 ### Laadunvarmistus
 

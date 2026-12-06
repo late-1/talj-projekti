@@ -17,16 +17,57 @@ from repositories import reference_repository, tag_repository, user_repository
 from util import UserInputError
 
 
+def logged_in_user():
+    """
+    The user of the session, or None. The account may have been removed
+    after the session was started, and then the session is cleared.
+    """
+    if "user_id" not in session:
+        return None
+    user = user_repository.get_user(session["user_id"])
+    if not user:
+        session.clear()
+    return user
+
+
 def login_required(view):
-    """Redirects users who are not logged in to the login page"""
+    """
+    Redirects users who are not logged in to the login page. Both ordinary
+    users and administrators may use the view (the profile page).
+    """
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if "user_id" not in session:
+        if not logged_in_user():
             return redirect("/login")
-        # the account may have been removed after the session was started
-        if not user_repository.get_user(session["user_id"]):
-            session.clear()
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def user_required(view):
+    """
+    Like login_required, but only for ordinary users: the references.
+    Administrators have no references, so they are sent to the users page.
+    """
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        user = logged_in_user()
+        if not user:
             return redirect("/login")
+        if user.is_admin:
+            return redirect("/users")
+        return view(*args, **kwargs)
+    return wrapped
+
+
+def admin_required(view):
+    """Only for administrators: others get 403"""
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        user = logged_in_user()
+        if not user:
+            return redirect("/login")
+        if not user.is_admin:
+            abort(403)
         return view(*args, **kwargs)
     return wrapped
 
@@ -53,6 +94,8 @@ def start_session(user):
     session.clear()
     session["user_id"] = user.id
     session["username"] = user.username
+    # for the top bar; the routes check the role from the database
+    session["is_admin"] = user.is_admin
     session["csrf_token"] = secrets.token_hex(16)
 
 
@@ -82,9 +125,10 @@ def set_theme(theme):
 
 @app.route("/")
 def index():
-    if "user_id" not in session:
+    user = logged_in_user()
+    if not user:
         return redirect("/login")
-    return redirect("/references")
+    return redirect("/users" if user.is_admin else "/references")
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -162,7 +206,7 @@ def change_password():
 
 
 @app.route("/profile/delete", methods=["POST"])
-@login_required
+@user_required
 def delete_account():
     check_csrf()
     if not user_repository.check_password(session["user_id"], request.form.get("password", "")):
@@ -214,8 +258,29 @@ def autofill_add_form():
     return render_add_form(entry_type, values, cite_key)
 
 
+@app.route("/users")
+@admin_required
+def list_users():
+    return render_template("users.html", users=user_repository.get_users())
+
+
+@app.route("/users/<int:user_id>/delete", methods=["POST"])
+@admin_required
+def delete_user(user_id):
+    check_csrf()
+    user = user_repository.get_user(user_id)
+    if not user:
+        abort(404)
+    if user.is_admin:
+        # administrators are not deleted on the users page
+        abort(403)
+    user_repository.delete_user(user_id)
+    flash(f"User {user.username} deleted", "notice")
+    return redirect("/users")
+
+
 @app.route("/add", methods=["GET", "POST"])
-@login_required
+@user_required
 def add_reference():
     if request.method == "GET":
         entry_type = request.args.get("type")
@@ -257,7 +322,7 @@ def add_reference():
 
 
 @app.route("/references")
-@login_required
+@user_required
 def list_references():
     search = util.clean_search_params(request.args)
 
@@ -331,14 +396,14 @@ def render_reference(reference, back, edit_form=None):
 
 
 @app.route("/references/<int:reference_id>")
-@login_required
+@user_required
 def show_reference(reference_id):
     reference = get_own_reference(reference_id)
     return render_reference(reference, get_back_url(request.args.get("back", "")))
 
 
 @app.route("/references/<int:reference_id>/edit", methods=["GET", "POST"])
-@login_required
+@user_required
 def edit_reference(reference_id):
     reference = get_own_reference(reference_id)
     back = get_back_url(request.args.get("back", ""))
@@ -389,7 +454,7 @@ def edit_reference(reference_id):
 
 
 @app.route("/references/<int:reference_id>/notes", methods=["POST"])
-@login_required
+@user_required
 def save_notes(reference_id):
     """Saves the notes written in the notes box of the BibTeX page"""
     check_csrf()
@@ -408,7 +473,7 @@ def save_notes(reference_id):
 
 
 @app.route("/references/<int:reference_id>/tags", methods=["POST"])
-@login_required
+@user_required
 def add_tag(reference_id):
     """Adds a tag from the + button of the tags box of the BibTeX page"""
     check_csrf()
@@ -428,7 +493,7 @@ def add_tag(reference_id):
 
 
 @app.route("/references/<int:reference_id>/tags/remove", methods=["POST"])
-@login_required
+@user_required
 def remove_tag(reference_id):
     """Takes a tag off the reference; the tag is gone when no reference has it"""
     check_csrf()
@@ -439,7 +504,7 @@ def remove_tag(reference_id):
 
 
 @app.route("/references/<int:reference_id>/delete", methods=["POST"])
-@login_required
+@user_required
 def delete_reference(reference_id):
     check_csrf()
     reference = get_own_reference(reference_id)
@@ -450,7 +515,7 @@ def delete_reference(reference_id):
 
 
 @app.route("/references/delete", methods=["POST"])
-@login_required
+@user_required
 def delete_selected_references():
     """Deletes the references selected on the list and returns to the same list"""
     check_csrf()
@@ -470,7 +535,7 @@ def delete_selected_references():
 
 
 @app.route("/references/tags", methods=["POST"])
-@login_required
+@user_required
 def add_tags_to_selected_references():
     """
     Adds the tags of the add tags box to every reference selected on the list
@@ -506,7 +571,7 @@ def add_tags_to_selected_references():
 
 
 @app.route("/references/bib", methods=["POST"])
-@login_required
+@user_required
 def create_bib_file():
     """Returns the references selected on the list as a .bib file to download"""
     check_csrf()
@@ -533,3 +598,10 @@ if test_env:
         reset_db()
         session.clear()
         return jsonify({"message": "db reset"})
+
+    @app.route("/create_test_admin")
+    def create_test_admin():
+        """The administrator of the Robot tests: admin with the password admin-password"""
+        if not user_repository.get_user_by_username("admin"):
+            user_repository.create_user("admin", "admin-password", is_admin=True)
+        return jsonify({"message": "admin created"})
