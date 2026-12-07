@@ -33,6 +33,9 @@
 - Uudet Robot-testit: avain toimittajasta, pilkku tagissa, laatikot ilman
   JavaScriptiä ja `copy bibtex` muokkauksen aikana
 - Korjattu epävakaa tagitesti, joka joskus kaatui CI:ssä
+- Yksikkötestien kattavuus on 100 %: uudet testit nimille, viittaustyylien
+  harvinaisille tapauksille, tietokannan virheille ja käyttäjän poistolle
+  kokonaan tai ei lainkaan. Komentorivilohkot on jätetty pois mittauksesta
 
 ## 1.6.1
 

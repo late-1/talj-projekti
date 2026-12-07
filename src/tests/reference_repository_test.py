@@ -86,6 +86,15 @@ def test_database_can_be_used_after_a_key_conflict(user):
     assert len(reference_repository.get_references(user.id)) == 2
 
 
+def test_other_database_errors_of_an_update_are_not_key_conflicts(user):
+    reference = reference_repository.create_reference(user.id, "article", FIELDS, "cleancode")
+    # the type cannot be empty in the database
+    with pytest.raises(IntegrityError, match="NOT NULL"):
+        reference_repository.update_reference(user.id, reference.id, None, FIELDS, "cleancode")
+    # the database can still be used
+    assert reference_repository.get_references(user.id)[0].entry_type == "article"
+
+
 def test_different_users_can_have_the_same_key(user, other_user):
     first = reference_repository.create_reference(user.id, "article", FIELDS)
     second = reference_repository.create_reference(other_user.id, "article", FIELDS)

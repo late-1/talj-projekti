@@ -1,3 +1,5 @@
+import copy
+import pickle
 import re
 
 import pytest
@@ -53,6 +55,24 @@ def add(actions, entry_type, **fields):
     data = dict.fromkeys(["author", "title", "journal", "year"], "")
     data.update(fields)
     return actions.add_reference(entry_type=entry_type, **data)
+
+
+# the reference
+
+def test_empty_and_unknown_fields_of_a_reference_are_none():
+    reference = Reference(1, 1, "article", "key", {"title": "Clean Code", "year": ""})
+    assert reference.title == "Clean Code"
+    assert reference.year is None
+    assert reference.isbn is None
+
+
+def test_reference_can_be_copied_and_pickled():
+    """Special names such as __setstate__ and __html__ are not taken as fields"""
+    reference = Reference(1, 1, "article", "key", {"title": "Clean Code"})
+    assert not hasattr(reference, "__html__")
+    for other in [copy.deepcopy(reference), pickle.loads(pickle.dumps(reference))]:
+        assert other.title == "Clean Code"
+        assert other.fields == reference.fields
 
 
 # types and fields

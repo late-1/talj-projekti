@@ -2,7 +2,7 @@ import pytest
 from sqlalchemy import text
 
 from config import db
-from repositories import user_repository
+from repositories import reference_repository, tag_repository, user_repository
 from util import UserInputError
 
 
@@ -63,3 +63,27 @@ def test_check_login_uses_the_password_of_the_given_user():
     user_repository.create_user("maija", "secret-password")
     user_repository.create_user("uolevi", "other-password")
     assert user_repository.check_login("maija", "other-password") is None
+
+
+def count(table):
+    return db.session.execute(text(f"SELECT COUNT(*) FROM {table}")).scalar()
+
+
+def test_delete_user_deletes_all_or_nothing():
+    user = user_repository.create_user("maija", "secret-password")
+    reference = reference_repository.create_reference(
+        user.id, "book", {"author": "Fowler, Martin", "title": "Refactoring",
+                          "publisher": "Addison-Wesley", "year": "1999"})
+    tag_repository.set_tags(user.id, reference.id, ["classics"])
+    # the database refuses to delete the user after the references and tags are deleted
+    db.session.execute(text(
+        "CREATE TRIGGER keep_users BEFORE DELETE ON users "
+        "BEGIN SELECT RAISE(ABORT, 'users are kept'); END"))
+    db.session.commit()
+    with pytest.raises(Exception, match="users are kept"):
+        user_repository.delete_user(user.id)
+    assert (count("users"), count("bib_references"), count("tags")) == (1, 1, 1)
+    # the database can still be used
+    db.session.execute(text("DROP TRIGGER keep_users"))
+    user_repository.delete_user(user.id)
+    assert (count("users"), count("bib_references"), count("tags")) == (0, 0, 0)

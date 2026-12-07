@@ -105,6 +105,13 @@ def test_command_needs_one_username(capsys):
     assert "Usage: uv run python src/admin.py <username>" in capsys.readouterr().err
 
 
+def test_test_route_creates_the_administrator_of_the_robot_tests_once(client):
+    for _ in range(2):
+        assert client.get("/create_test_admin").get_json() == {"message": "admin created"}
+    assert user_repository.check_login("admin", "admin-password").is_admin
+    assert count("users") == 1
+
+
 # what an administrator sees
 
 def test_administrator_goes_to_the_users_page_after_logging_in(actions, admin_user):

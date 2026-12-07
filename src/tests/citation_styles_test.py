@@ -59,6 +59,8 @@ FULL = {
     ("Plato", Name("", "", "Plato", "")),
     ("M{\\\"a}kel{\\\"a}, Matti", Name("Matti", "", "M{\\\"a}kel{\\\"a}", "")),
     ("  Martin,\n Robert ", Name("Robert", "", "Martin", "")),
+    # braces around each word, not the whole name: a person, not an organization
+    ("{ACME} {Inc.}", Name("{ACME}", "", "{Inc.}", "")),
 ])
 def test_parse_name(text, expected):
     assert parse_name(text) == expected
@@ -77,6 +79,9 @@ def test_and_in_braces_does_not_separate_names():
     ("Robert C.", True, "R. C."),
     ("Jean-Paul", True, "J.-P."),
     ("{\\\"A}sa", True, "{\\\"A}."),
+    # an extra hyphen is left out, and a brace that is not closed is kept
+    ("Jean--Paul", True, "J.-P."),
+    ("{Asa", True, "{Asa."),
     ("", True, ""),
 ])
 def test_initials(first, spaced, expected):
@@ -138,6 +143,28 @@ def test_inproceedings_in_each_style(style, expected):
 ])
 def test_editors_of_a_collection_in_each_style(style, expected):
     assert expected in style(reference("incollection", **INCOLLECTION))
+
+
+def test_mla_shows_the_first_of_more_than_two_editors_and_et_al():
+    collection = {**INCOLLECTION, "editor": "Roe, Rick and Poe, Pia and Lee, Lou"}
+    assert "<i>Collected Works</i>, edited by Rick Roe et al., Gaudeamus" \
+        in to_mla(reference("incollection", **collection))
+
+
+def test_harvard_article_with_a_number_but_no_volume():
+    article = {**ARTICLE, "volume": "", "pages": "", "doi": ""}
+    assert to_harvard(reference("article", **article)) == (
+        "Martin, R.C. and Fowler, M. (2008) ‘Clean Code’, <i>Journal of Software</i>, no. 2.")
+
+
+@pytest.mark.parametrize("author, expected", [
+    ("Martin, Robert", "R. Martin, <i>Journal of Software</i>, 2008."),
+    ("", "<i>Journal of Software</i>, 2008."),
+])
+def test_ieee_article_without_a_title(author, expected):
+    """Without a title the authors are followed by the source"""
+    assert to_ieee(reference("article", author=author, journal="Journal of Software",
+                             year="2008")) == expected
 
 
 # authors, editors, years and titles

@@ -385,6 +385,12 @@ def test_autofill_error_keeps_the_form_as_it_was(actions, logged_in, given, mess
     assert value_of(page, "tags") == "classics"
 
 
+def test_autofill_error_with_an_unknown_type_shows_the_default_type(actions, logged_in):
+    page = autofill(actions, doi_query="clean code", entry_type="nonsense")
+    assert "Not a DOI: clean code" in page
+    assert checked_type(page) == "article"
+
+
 def test_autofill_adds_nothing(actions, logged_in):
     autofill(actions, doi_query=ARTICLE_DOI)
     assert reference_repository.get_references(actions.session()["user_id"]) == []
