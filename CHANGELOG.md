@@ -1,30 +1,79 @@
 # Muutosloki
 
-## Unreleased
+## 1.12.0 - 2026-12-07
+
+### Ominaisuudet
+
+- Ylläpitäjä (admin): luodaan komennolla `uv run python src/admin.py admin`.
+  Yläpalkissa on `add`- ja `view`-linkkien sijaan `users`, jolla listataan
+  kaikki käyttäjät viitemäärineen ja poistetaan tavallisia käyttäjiä
+  kaikkine viitteineen (vahvistuksella). Ylläpitäjällä ei ole viitteitä
+
+### Muutokset
+
+- Tietokannan `users`-tauluun tulee uusi sarake `is_admin`. Klusterilla
+  taulut päivitetään datan säilyttäen ja ylläpitäjä luodaan käsin (ks.
+  arkkitehtuurikuvauksen luku 11)
+
+### Laadunvarmistus
+
+- Yksikkötestien kattavuus on 100 %: uudet testit nimille, viittaustyylien
+  harvinaisille tapauksille, tietokannan virheille ja käyttäjän poistolle
+  kokonaan tai ei lainkaan. Komentorivilohkot on jätetty pois mittauksesta
+
+## 1.11.0 - 2026-12-06
+
+### Ominaisuudet
+
+- Profiilisivu: salasanan vaihto, oman käyttäjätunnuksen poisto kaikkine
+  viitteineen, tageineen ja muistiinpanoineen (salasanalla ja
+  vahvistuksella) sekä teeman valinta
+
+### Muutokset
+
+- Yläpalkin `theme`-valikon tilalla on `profile`, ja teema valitaan
+  profiilisivun alimmasta osiosta
+- Tietokannan rakenne ei muutu, joten klusterilla ei tarvita toimenpiteitä
+
+## 1.10.0 - 2026-12-06
+
+### Ominaisuudet
+
+- Viitteen tietojen täyttö DOI:lla: lisäyssivun ylimpään kenttään annetaan
+  DOI tai doi.org- tai ACM-linkki, ja `autofill` hakee doi.org:sta viitteen
+  tyypin ja kentät lomakkeelle tarkistettaviksi
+
+### Muutokset
+
+- Tietokannan rakenne ei muutu, joten klusterilla ei tarvita toimenpiteitä
+
+## 1.9.0 - 2026-12-04
+
+### Ominaisuudet
+
+- Viitteen sivun `apa`-painikkeen tilalla on `cite`, joka näyttää viitteen
+  tyyleillä APA, Chicago, Harvard, IEEE ja MLA, kukin kopioitavissa
+  `copy`-painikkeella. APA-viitteessä etunimistä näytetään nimikirjaimet
+
+## 1.8.0 - 2026-12-04
+
+### Ominaisuudet
+
+- Tagien lisäys kerralla kaikkiin valittuihin viitteisiin: `add tags`
+  -painike avaa valittujen viitteiden painikkeiden alle laatikon, johon tagit
+  kirjoitetaan kuten lisäyssivulla, ja `save` lisää ne
+
+## 1.7.0 - 2026-12-04
 
 ### Ominaisuudet
 
 - Listauksen `all tags` -painike näyttää käyttäjän kaikki tagit hakukentän
   alle aukeavassa laatikossa. Tagin klikkaus listaa viitteet, joissa tagi on,
   ja laatikon kentällä tagit voi suodattaa (`×` tyhjentää kentän)
-- Tagien lisäys kerralla kaikkiin valittuihin viitteisiin: `add tags`
-  -painike avaa valittujen viitteiden painikkeiden alle laatikon, johon tagit
-  kirjoitetaan kuten lisäyssivulla, ja `save` lisää ne
-- Viitteen sivun `apa`-painikkeen tilalla on `cite`, joka näyttää viitteen
-  tyyleillä APA, Chicago, Harvard, IEEE ja MLA, kukin kopioitavissa
-  `copy`-painikkeella. APA-viitteessä etunimistä näytetään nimikirjaimet
-- Viitteen tietojen täyttö DOI:lla: lisäyssivun ylimpään kenttään annetaan
-  DOI tai doi.org- tai ACM-linkki, ja `autofill` hakee doi.org:sta viitteen
-  tyypin ja kentät lomakkeelle tarkistettaviksi
-- Profiilisivu (yläpalkin `profile`, `theme`-valikon tilalla): salasanan
-  vaihto, oman käyttäjätunnuksen poisto kaikkine viitteineen, tageineen ja
-  muistiinpanoineen (salasanalla ja vahvistuksella) sekä teeman valinta
-- Ylläpitäjä (admin): luodaan komennolla `uv run python src/admin.py admin`.
-  Yläpalkissa on `add`- ja `view`-linkkien sijaan `users`, jolla listataan
-  kaikki käyttäjät viitemäärineen ja poistetaan tavallisia käyttäjiä
-  kaikkine viitteineen (vahvistuksella). Ylläpitäjällä ei ole viitteitä.
-  Klusterilla `users`-tauluun tulee uusi sarake (ks. arkkitehtuurikuvauksen
-  luku 11)
+
+### Muutokset
+
+- Arkkitehtuurikuvaus on siirretty tiedostoon `docs/arkkitehtuurikuvaus.md`
 
 ### Laadunvarmistus
 
@@ -33,17 +82,16 @@
 - Uudet Robot-testit: avain toimittajasta, pilkku tagissa, laatikot ilman
   JavaScriptiä ja `copy bibtex` muokkauksen aikana
 - Korjattu epävakaa tagitesti, joka joskus kaatui CI:ssä
-- Yksikkötestien kattavuus on 100 %: uudet testit nimille, viittaustyylien
-  harvinaisille tapauksille, tietokannan virheille ja käyttäjän poistolle
-  kokonaan tai ei lainkaan. Komentorivilohkot on jätetty pois mittauksesta
+- Yksikkötestien kattavuus lähetetään CI:ssä Codecoviin, ja README:ssä on
+  kattavuusmerkki
 
-## 1.6.1
+## 1.6.1 - 2026-11-30
 
 ### Muutokset
 
 - Projekti on julkaistu MIT-lisenssillä (`LICENSE`)
 
-## 1.6.0
+## 1.6.0 - 2026-11-30
 
 ### Ominaisuudet
 
@@ -62,7 +110,7 @@
 - Yksikkö- ja Robot Framework -testit teemoille ja theme-valikolle sekä lisää
   muokkausnäkymän testejä
 
-## 1.5.0
+## 1.5.0 - 2026-11-30
 
 ### Ominaisuudet
 
@@ -90,7 +138,7 @@
 - Yksikkö- ja Robot Framework -testit tageille ja muokkausnäkymän
   tallennukselle
 
-## 1.4.0
+## 1.4.0 - 2026-11-30
 
 ### Ominaisuudet
 
@@ -113,7 +161,7 @@
 - Yksikkö- ja Robot Framework -testit muistiinpanoille ja viitteen sivun
   laatikoille
 
-## 1.3.0
+## 1.3.0 - 2026-11-30
 
 ### Ominaisuudet
 
