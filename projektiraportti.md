@@ -106,6 +106,17 @@ Jatkossa kannattaa säilyttää toimivat viestintä- ja testauskäytännöt,
 varmistaa tehtävien valmius ennen sprinttiä sekä tarkistaa myös teknisten
 raporttien sisältö ennen hyväksyntää ja julkaisua.
 
-Lauri: Opimme hyödyntämään CI-putkia ja automaattisia tarkistuksia entistä syvällisemmin osana päivittäistä kehitystä, sekä saimme arvokasta käytännön kokemusta sovelluksen viemisestä tuotantomaiseen ympäristöön (OKD).
+Lauri: Opimme hyödyntämään CI-putkia ja automaattisia tarkistuksia entistä
+syvällisemmin osana päivittäistä kehitystä, sekä saimme arvokasta käytännön
+kokemusta sovelluksen viemisestä tuotantomaiseen ympäristöön (OKD).
 
-Vaikka käyttäjätarinoiden tarkentaminen parani sprinttien edetessä, niiden määrittelyyn ja työmäärän arviointiin olisi kaivannut vielä enemmän rutiinia ja selkeää rakennetta.
+Vaikka käyttäjätarinoiden tarkentaminen parani sprinttien edetessä, niiden
+määrittelyyn ja työmäärän arviointiin olisi kaivannut vielä enemmän rutiinia ja
+selkeää rakennetta.
+
+Tomi: Itselleni uutta oli Scrum ja tiimissä tapahtuva ohjelmistokehitys noin
+muutenkin. Kaikki sujui yllättävän hyvin, ottaen huomioon, ettei muillakaan ollut
+aikaisempaa kokemusta tälläisestä. Seuraavaa kertaa ajatellen pitäisi varmaan
+kiinnittää vielä enemmän huomiota pisteytysperusteisiin ja ohjeisiin. Ise pidin
+osaa pisteytysperusteista hieman turhina tai omituisina, esim. 3. sprintin
+hyväksymisehtojen kirjaaminen Robot-tiedostoihin backlogin sijaan.
