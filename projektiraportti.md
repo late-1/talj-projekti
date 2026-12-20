@@ -1,10 +1,5 @@
 # Projektin kulku ja opit
 
-*Luonnos ryhmän projektiraportiksi. Teksti perustuu sprinttien 1–3
-retrospektiiveihin sekä projektin koodiin ja dokumentaatioon. Erityisesti
-oppimista ja turhalta tuntuneita asioita koskevat kohdat kannattaa vielä
-varmistaa koko ryhmän kanssa ennen palautusta.*
-
 ## Projektin eteneminen ja sprinttien haasteet
 
 Projektissa toteutettiin Flask- ja SQLite-pohjainen verkkosovellus
@@ -122,6 +117,9 @@ osaa pisteytysperusteista hieman turhina tai omituisina, esim. 3. sprintin
 hyväksymisehtojen kirjaaminen Robot-tiedostoihin backlogin sijaan.
 
 Lauri Tuominen 
+
 Jyrki Sundman 
+
 Tomi Heinonen 
+
 Angel Jiménez Oilimo
